@@ -13,6 +13,7 @@ mod native;
 mod native_stream;
 mod playback;
 mod recommend;
+mod upload;
 mod wire;
 
 use std::sync::Arc;

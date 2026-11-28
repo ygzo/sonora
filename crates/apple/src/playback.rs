@@ -9,16 +9,25 @@ use music::vault::Shelf;
 use music::{
     Encoding, MusicApi as _, PlaybackConfig, PlaybackEvents, PlaybackFactory, Player, Quality,
 };
+use rodio::Source as _;
 use sound::decode::{self, Decoded};
 
 use crate::client::AppleClient;
 use crate::native;
+use crate::upload;
 
 /// A resolved, progressively arriving Apple Music track.
 #[derive(Clone)]
 pub struct Loaded {
-    media: native::Progressive,
+    media: Media,
     loudness: Option<Loudness>,
+}
+
+/// Catalog streams use FairPlay; library uploads are already clear audio files.
+#[derive(Clone)]
+enum Media {
+    Catalog(native::Progressive),
+    Upload(upload::Upload),
 }
 
 pub struct Factory {
@@ -68,18 +77,29 @@ impl Fetch for Apple {
     }
 
     async fn load(&self, id: &str) -> Result<Loaded> {
+        if AppleClient::is_mine(id) {
+            let media =
+                upload::prepare(&self.client, id, self.quality, self.shelf.as_ref()).await?;
+            return Ok(Loaded {
+                media: Media::Upload(media),
+                loudness: None,
+            });
+        }
         let (prepared, details) = tokio::join!(
             native::prepare_stream(self.client.http(), id, self.quality, self.shelf.as_ref()),
             self.client.playback_details(id),
         );
         Ok(Loaded {
-            media: prepared?,
+            media: Media::Catalog(prepared?),
             loudness: details.loudness,
         })
     }
 
     fn length(&self, loaded: &Loaded) -> Option<Duration> {
-        Some(Duration::from_secs_f64(loaded.media.playlist.duration))
+        match &loaded.media {
+            Media::Catalog(media) => Some(Duration::from_secs_f64(media.playlist.duration)),
+            Media::Upload(media) => media.duration,
+        }
     }
 
     fn loudness(&self, loaded: &Loaded) -> Option<Loudness> {
@@ -87,7 +107,10 @@ impl Fetch for Apple {
     }
 
     fn encoding(&self, loaded: &Loaded) -> Option<Encoding> {
-        Some(loaded.media.encoding)
+        match &loaded.media {
+            Media::Catalog(media) => Some(media.encoding),
+            Media::Upload(_) => None,
+        }
     }
 
     async fn label(&self, id: &str) -> Option<String> {
@@ -107,15 +130,30 @@ impl Fetch for Apple {
             return Ok(());
         }
         let label = self.label(id).await;
-        native::migrate_download(old, new, id, label).await
+        match AppleClient::is_mine(id) {
+            true => upload::migrate_download(old, new, id, label).await,
+            false => native::migrate_download(old, new, id, label).await,
+        }
     }
 
     async fn downloaded(&self, loaded: &Loaded) {
-        loaded.media.stream.finished().await;
+        match &loaded.media {
+            Media::Catalog(media) => media.stream.finished().await,
+            Media::Upload(media) => media.stream.finished().await,
+        }
     }
 
     fn progress(&self, loaded: &Loaded) -> Option<f32> {
-        Some(loaded.media.stream.arrived() as f32 / loaded.media.playlist.size as f32)
+        match &loaded.media {
+            Media::Catalog(media) => {
+                Some(media.stream.arrived() as f32 / media.playlist.size as f32)
+            }
+            Media::Upload(media) => media
+                .stream
+                .total()
+                .filter(|total| *total > 0)
+                .map(|total| media.stream.arrived() as f32 / total as f32),
+        }
     }
 
     fn reopen_to_seek(&self) -> bool {
@@ -123,7 +161,31 @@ impl Fetch for Apple {
     }
 
     fn open(&self, id: &str, loaded: &Loaded, at: Duration) -> Option<Decoded> {
-        let media = &loaded.media;
+        let media = match &loaded.media {
+            Media::Upload(media) => {
+                let mut builder = rodio::Decoder::builder()
+                    .with_data(decode::Media::new(media.stream.reader()))
+                    .with_seekable(true);
+                if let Some(total) = media.stream.total() {
+                    builder = builder.with_byte_len(total);
+                }
+                let mut decoder = match builder.build() {
+                    Ok(decoder) => decoder,
+                    Err(error) => {
+                        log::warn!("apple: cannot decode uploaded track {id}: {error}");
+                        return None;
+                    }
+                };
+                if !at.is_zero()
+                    && let Err(error) = decoder.try_seek(at)
+                {
+                    log::warn!("apple: cannot seek uploaded track {id}: {error}");
+                    return None;
+                }
+                return Some(Decoded::new(decoder));
+            }
+            Media::Catalog(media) => media,
+        };
         let mut start = Duration::ZERO;
         let mut chosen_start = Duration::ZERO;
         let mut chosen = &media.playlist.segments[0];
