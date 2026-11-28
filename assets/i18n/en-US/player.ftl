@@ -87,6 +87,16 @@ play-resume = Resume
 signal-path-codec-alac = ALAC
 signal-path-codec-pcm = PCM
 signal-path-codec-other = Other codec
+player-quality = Audio quality
+player-quality-hi-res = Hi-Res Lossless
+player-quality-lossless-title = Lossless
+player-quality-compressed = Compressed audio
+player-quality-unknown = Quality unavailable
+player-quality-unavailable = No quality information
+player-quality-summary = { $title } · { $detail }
+player-quality-format = { $codec } · { $depth }-bit / { $rate } kHz
+player-quality-lossy = { $codec } · { $kbps } kbps
+player-quality-settings = Playback settings
 
 # lyrics
 lyrics-title = Lyrics

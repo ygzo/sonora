@@ -57,9 +57,11 @@ impl Credentials {
         let server = self.server.read(cx).text().to_string();
         let username = self.username.read(cx).text().to_string();
         let password = self.password.read(cx).text().to_string();
-        let jellyfin = music::credentials::kind(slug) == "jellyfin";
+        let kind = music::credentials::kind(slug);
+        let jellyfin = kind == "jellyfin";
+        let apple = kind == "apple";
         let quick_connect = jellyfin && username.trim().is_empty() && password.is_empty();
-        let missing = server.trim().is_empty()
+        let missing = (!apple && server.trim().is_empty())
             || (username.trim().is_empty() && !quick_connect)
             || (password.is_empty() && !jellyfin);
         (!missing).then_some((server, username, password))
@@ -137,9 +139,14 @@ impl RenderOnce for CredentialsPrompt {
             cancel,
         } = self;
         let jellyfin = music::credentials::kind(provider) == "jellyfin";
-        let (title, detail) = match jellyfin {
-            true => (t!("login-jellyfin-title"), t!("login-jellyfin-detail")),
-            false => (t!("login-server-title"), t!("login-server-detail")),
+        let apple = music::credentials::kind(provider) == "apple";
+        let (title, detail) = match (apple, jellyfin) {
+            (true, _) => (
+                t!("login-apple-native-title"),
+                t!("login-apple-native-detail"),
+            ),
+            (_, true) => (t!("login-jellyfin-title"), t!("login-jellyfin-detail")),
+            _ => (t!("login-server-title"), t!("login-server-detail")),
         };
         // the sign-in itself, which needs the password everywhere but on Jellyfin. On Jellyfin
         // empty account fields ask for Quick Connect, which keeps it in reach of Enter.
@@ -149,10 +156,11 @@ impl RenderOnce for CredentialsPrompt {
             Rc::new(move |_, window, cx| {
                 let blank = |field: &Entity<Input>| field.read(cx).text().is_empty();
                 let quick = jellyfin && blank(&fields.username) && blank(&fields.password);
-                let needed = match (jellyfin, quick) {
-                    (true, true) => vec![&fields.server],
-                    (true, false) => vec![&fields.server, &fields.username],
-                    (false, _) => vec![&fields.server, &fields.username, &fields.password],
+                let needed = match (apple, jellyfin, quick) {
+                    (true, _, _) => vec![&fields.username, &fields.password],
+                    (_, true, true) => vec![&fields.server],
+                    (_, true, false) => vec![&fields.server, &fields.username],
+                    _ => vec![&fields.server, &fields.username, &fields.password],
                 };
                 if !fields.check(&needed, window, cx) {
                     return;
@@ -193,8 +201,15 @@ impl RenderOnce for CredentialsPrompt {
             .close_button()
             .child(
                 Form::new("server-form")
-                    .field(Field::new(&fields.server, cx).label(t!("common-server-address")))
-                    .field(Field::new(&fields.username, cx).label(t!("login-username-hint")))
+                    .when(!apple, |form| {
+                        form.field(
+                            Field::new(&fields.server, cx).label(t!("common-server-address")),
+                        )
+                    })
+                    .field(Field::new(&fields.username, cx).label(match apple {
+                        true => t!("login-apple-account"),
+                        false => t!("login-username-hint"),
+                    }))
                     .field(Field::new(&fields.password, cx).label(t!("login-password-hint")))
                     .on_submit(move |_, window, cx| submitted(&(), window, cx))
                     .on_dismiss(dismiss.clone()),

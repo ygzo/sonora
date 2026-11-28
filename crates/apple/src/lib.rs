@@ -1,23 +1,18 @@
-//! Apple Music: a proof of concept that a subscription track can reach Sonora's own output.
+//! Apple Music catalog, account and playback support.
 //!
-//! The account arrives as one cookie, `media-user-token`, from the app's own sign-in window, or
-//! from `SONORA_APPLE_MEDIA_USER_TOKEN` for a headless run. Playback resolves the track through
-//! the web player's own endpoints, asks the Widevine CDM the machine has for a license, and
-//! decrypts each CENC sample as the decoder reaches it. What comes out
-//! is an ordinary clear fMP4, so from `rodio` onwards this is the same path as every other
-//! provider: the equalizer, the volume ramp, the spectrum tap, cpal.
+//! Native sign-in provisions an account session for FairPlay playback through the shared
+//! playback engine and sound path.
 //!
 //! The library, search, albums, artists, playlists, stations and what Apple recommends all come
-//! from the same endpoints the web player calls, described in [`client`]. One thing is missing
-//! rather than unfinished: lyrics, which the token read off the page has no permission for.
+//! from the same endpoints the web player calls, described in [`client`].
 
 mod auth;
 mod client;
 mod links;
+mod native;
+mod native_stream;
 mod playback;
-mod progressive;
 mod recommend;
-mod stream;
 mod wire;
 
 use std::sync::Arc;
@@ -26,27 +21,17 @@ use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use music::{
     Arrival, Capabilities, Catalog, InputSource, MusicApi as _, MusicProvider, PromptSink,
-    ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt, WebSignIn,
+    ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt,
 };
 
 use crate::playback::Factory;
 pub use client::AppleClient;
-pub use progressive::Media;
 
 /// The account token a run without a window uses: whatever `SONORA_APPLE_MEDIA_USER_TOKEN`
 /// names, or the one the sign-in window stored.
 pub fn account() -> Option<String> {
     auth::load()
 }
-
-/// The page the sign-in window opens. Apple finishes on music.apple.com with the account
-/// cookie set, which is the one thing this needs.
-const SIGN_IN_URL: &str = "https://music.apple.com/login";
-/// Where the window ends up, and what cookie reads are scoped to.
-const LANDING: &str = "music.apple.com";
-/// The cookie filter runs on bare domains, so no leading dot. The account cookie is set on
-/// `music.apple.com`, which this covers.
-const COOKIE_DOMAIN: &str = "apple.com";
 
 pub struct AppleProvider;
 
@@ -62,18 +47,27 @@ impl AppleProvider {
             .context("cannot reach apple music with that account")?;
         entitled(&client).await?;
         let profile = client.profile().await?;
-        auth::store(&token)?;
         Ok(session(client, profile))
     }
 
     async fn restore_stored() -> Result<Option<ProviderSession>> {
-        let Some(token) = auth::load() else {
+        let mut token = auth::load();
+        if native::available() {
+            match native::refresh().await {
+                Ok(refreshed) => token = Some(refreshed),
+                Err(error) => {
+                    log::warn!("apple: cannot refresh the native account: {error:#}");
+                }
+            }
+        }
+        let Some(token) = token else {
             return Ok(None);
         };
         match AppleClient::connect(&token).await {
             Ok(client) => {
                 entitled(&client).await?;
                 let profile = client.profile().await?;
+                auth::store(&token)?;
                 Ok(Some(session(client, profile)))
             }
             Err(error) if music::trouble::offline(&format!("{error:#}")) => Err(error),
@@ -108,10 +102,6 @@ async fn entitled(client: &AppleClient) -> Result<()> {
 }
 
 fn session(client: AppleClient, profile: music::UserProfile) -> ProviderSession {
-    if !widevine::available() {
-        // Metadata still works, so the account is worth keeping; only playback will refuse.
-        log::warn!("apple: no widevine module is here yet, so tracks cannot be decrypted");
-    }
     ProviderSession {
         profile,
         api: Arc::new(client.clone()),
@@ -134,7 +124,8 @@ fn session(client: AppleClient, profile: music::UserProfile) -> ProviderSession 
             pins: true,
             keeps: true,
             downloads: true,
-            qualities: stream::QUALITIES,
+            plain_downloads: true,
+            qualities: native::QUALITIES,
             song_arrival: Some(Arrival::NewestFirst),
             playlist_arrival: Some(Arrival::OldestFirst),
             ..Capabilities::NONE
@@ -167,11 +158,15 @@ impl MusicProvider for AppleProvider {
     }
 
     fn sign_in_options(&self) -> Vec<SignIn> {
-        vec![SignIn::Secret]
+        vec![SignIn::Credentials {
+            server: String::new(),
+            username: String::new(),
+            password: String::new(),
+        }]
     }
 
     fn stored(&self) -> bool {
-        auth::stored()
+        auth::stored() || native::available()
     }
 
     fn public_art(&self) -> bool {
@@ -180,7 +175,7 @@ impl MusicProvider for AppleProvider {
     }
 
     fn protected(&self) -> bool {
-        true
+        false
     }
 
     async fn restore(&self) -> Result<Option<ProviderSession>> {
@@ -195,30 +190,51 @@ impl MusicProvider for AppleProvider {
     ) -> Result<ProviderSession> {
         match method {
             SignIn::Secret | SignIn::Default => {
-                prompt(SignInPrompt::Secret);
-                let cookies = input.recv().await.context("sign-in was cancelled")?;
-                Self::connect(&cookies).await
+                anyhow::bail!("apple music needs a native account sign-in")
             }
             SignIn::Anonymous => anyhow::bail!("apple music has no anonymous sign-in"),
             SignIn::Path(_) => anyhow::bail!("apple music does not sign in with a folder path"),
-            SignIn::Credentials { .. } => {
-                anyhow::bail!("apple music does not sign in with a server address")
+            SignIn::Credentials {
+                username, password, ..
+            } => {
+                let login =
+                    tokio::task::spawn_blocking(move || native::sign_in(username, password))
+                        .await
+                        .context("native apple sign-in task failed")??;
+                let authenticated = match login {
+                    native::Login::Verified(account) => account,
+                    native::Login::VerificationRequired(pending) => {
+                        prompt(SignInPrompt::VerificationCode);
+                        let code = input.recv().await.context("sign-in was cancelled")?;
+                        tokio::task::spawn_blocking(move || pending.verify(code.trim()))
+                            .await
+                            .context("native apple verification task failed")??
+                    }
+                };
+                let mut session = Self::connect(&authenticated.token).await?;
+                let previous = auth::load();
+                auth::store(&authenticated.token)?;
+                if let Err(error) = authenticated.save() {
+                    match previous {
+                        Some(token) => {
+                            if let Err(restore) = auth::store(&token) {
+                                log::warn!(
+                                    "apple: cannot restore the previous account: {restore:#}"
+                                );
+                            }
+                        }
+                        None => auth::forget(),
+                    }
+                    return Err(error);
+                }
+                session.capabilities.qualities = native::QUALITIES;
+                Ok(session)
             }
         }
     }
 
     fn sign_out(&self) {
         auth::forget();
-    }
-
-    fn web_sign_in(&self) -> Option<WebSignIn> {
-        Some(WebSignIn {
-            url: SIGN_IN_URL,
-            landing: LANDING,
-            domain: COOKIE_DOMAIN,
-            proof: auth::PROOF,
-            // Apple's sign-in page is happy with whatever the backend's own engine says.
-            agent: None,
-        })
+        native::forget();
     }
 }

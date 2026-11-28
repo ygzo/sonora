@@ -17,6 +17,7 @@ use state::{
 };
 use ui::{Artwork, Button, Flight, Pinnable, Popup, Room, Scrollbar, ScrubberState, Sprung};
 
+use crate::chrome::quality_button::QualityButton;
 use crate::chrome::sessions_button::SessionsButton;
 use crate::chrome::timeline::{Released, Timeline};
 use crate::chrome::{Chrome, SidebarRight};
@@ -119,6 +120,7 @@ pub(crate) struct PlayerBar {
     settings: Entity<AppSettings>,
     track_menu: ItemMenu,
     sessions: Entity<SessionsButton>,
+    quality: Entity<QualityButton>,
     context_menu: Option<(music::Track, Point<Pixels>)>,
     /// The clocks and the seek bar, which follow the position without redrawing the bar.
     timeline: Entity<Timeline>,
@@ -188,6 +190,7 @@ impl PlayerBar {
             settings,
             track_menu: ItemMenu::new(playlist_scrollbar, cx),
             sessions,
+            quality: cx.new(QualityButton::new),
             context_menu: None,
             timeline,
             volume: ScrubberState::new("volume"),
@@ -713,7 +716,7 @@ impl PlayerBar {
     /// How many icon buttons stand before the volume: the sessions picker while it shows and
     /// the panel buttons while the window has room for the right panel.
     fn tool_count(window: &Window, cx: &App) -> usize {
-        usize::from(Self::picker_shown(cx)) + Self::panel_buttons(window, cx)
+        1 + usize::from(Self::picker_shown(cx)) + Self::panel_buttons(window, cx)
     }
 
     /// Whether the bar shows its Sessions picker.
@@ -735,12 +738,17 @@ impl PlayerBar {
     /// bar shows its picker. The bar has no panel buttons there, and its tools take their place
     /// in the row even when they draw nothing, so the copy's do too and its seek bar ends where
     /// the bar's does.
-    pub(crate) fn tools_like(sessions: Entity<SessionsButton>, cx: &App) -> Div {
+    pub(crate) fn tools_like(
+        sessions: Entity<SessionsButton>,
+        quality: Entity<QualityButton>,
+        cx: &App,
+    ) -> Div {
         div()
             .flex()
             .flex_none()
             .items_center()
             .gap_1()
+            .child(quality)
             .when(Self::picker_shown(cx), |this| this.child(sessions))
     }
 
@@ -1045,7 +1053,7 @@ impl Render for PlayerBar {
                     + Self::transport_width(window);
                 left.max(Self::rising_side(window, cx))
             }
-            false => theme.metrics.control * 4. + px(VOLUME_WIDTH) + theme.metrics.pad * 3.,
+            false => theme.metrics.control * 5. + px(VOLUME_WIDTH) + theme.metrics.pad * 3.,
         };
         // The island keeps to the minimal row's width in every layout, so its volume is a button
         // with a slider that rises, as the minimal row's is.
@@ -1062,6 +1070,7 @@ impl Render for PlayerBar {
             .flex_none()
             .items_center()
             .gap_1()
+            .child(self.quality.clone())
             .when(picker, |this| this.child(self.sessions.clone()))
             .children(sides);
 

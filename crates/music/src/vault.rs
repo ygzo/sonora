@@ -11,9 +11,8 @@
 //!
 //! What goes in is what the provider sent, before its [`Body`](sound::stream::Body) touched it.
 //! A Deezer track stays striped with Blowfish inside the vault, so its decrypted audio still
-//! never reaches the disk. An Apple Music track stays under Widevine and is licensed again on
-//! every play, so peeling off the vault's layer leaves nothing easier to play than the stream
-//! and nothing that plays once Apple stops handing out the key.
+//! never reaches the disk. Apple Music provides clear audio to the vault after FairPlay
+//! decryption, and its downloads are kept as ordinary audio files.
 //!
 //! Spotify files stay encrypted in the vault, with the granted audio key sealed beside them.
 //!
@@ -355,9 +354,8 @@ impl Shelf {
         self
     }
 
-    /// The same shelf with downloads kept as plain audio files another player opens. Only for a
-    /// provider whose bytes carry no protection of their own, since a plain download is exactly
-    /// what the provider sent.
+    /// The same shelf with downloads kept as plain audio files another player opens. The
+    /// provider must supply playable, unprotected audio to the shelf.
     pub fn plain(mut self) -> Self {
         self.plain = true;
         self

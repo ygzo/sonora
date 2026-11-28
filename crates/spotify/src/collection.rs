@@ -417,6 +417,7 @@ pub(super) fn track_from(uri: &str, track: &TrackMessage) -> Track {
                 })
             })
             .collect(),
+        catalog_lossless: None,
     }
 }
 

@@ -1,0 +1,37 @@
+{
+  "provenance": "Controlled native mode2 source bytes 0..19, decoded first AES output as synthetic payload key; all 42 blocks independently matched against the capture-backed original x86 body-block oracle and PyCryptodome. No account message or derivation key.",
+  "synthetic_payload_key": [
+    236,
+    178,
+    237,
+    113,
+    128,
+    20,
+    166,
+    146,
+    127,
+    5,
+    21,
+    252,
+    50,
+    49,
+    79,
+    218
+  ],
+  "plaintext_formula": "byte[i] = (29*i + 7) mod 256, 672 bytes",
+  "ciphertext_sha256": "550abc1f1d3ba2529efeece60f0b6b46d369acaccb96f84f3e605c96c9a9d242",
+  "variable_payloads": [
+    {
+      "plaintext_bytes": 592,
+      "ciphertext_sha256": "e28b782cf0e326ddcd88374a1ace96a3129fa0439574d5568682b43a5dd0390d",
+      "message_bytes": 628,
+      "message_sha256": "c678eae4cd687a5fe42bc081e4f6e48741617d443d2e2dd1715c14ce4e90b02e"
+    },
+    {
+      "plaintext_bytes": 672,
+      "ciphertext_sha256": "550abc1f1d3ba2529efeece60f0b6b46d369acaccb96f84f3e605c96c9a9d242",
+      "message_bytes": 708,
+      "message_sha256": "c39f91aac9b8d17816a5d281796fd9c77e9be03f5697b72f2d6d7aff0c117876"
+    }
+  ]
+}

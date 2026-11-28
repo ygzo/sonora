@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shape from the Rust-only 2026-11-01 response. All identifiers, URLs,
+     account-state bytes and asset values are synthetic. -->
+<plist version="1.0"><dict>
+<key>status</key><integer>0</integer>
+<key>songList</key><array><dict>
+<key>songId</key><integer>123</integer>
+<key>hls-playlist-url</key><string>https://example.test/native-private.m3u8</string>
+<key>mp-hls-playlist-url</key><string>https://example.test/alternate-private.m3u8</string>
+<key>assets</key><array><dict>
+<key>flavor</key><string>28</string>
+<key>URL</key><string>https://example.test/aac-private.m4p</string>
+</dict></array>
+</dict></array>
+<key>subKeyBag</key><data>AQIDBAUGBwg=</data>
+</dict></plist>

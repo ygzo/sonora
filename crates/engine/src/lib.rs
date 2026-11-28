@@ -142,6 +142,20 @@ pub trait Fetch: Send + Sync + 'static {
         None
     }
 
+    /// Converts an older downloaded track into the format used by this provider's shelf.
+    async fn migrate_download(&self, id: &str) -> Result<()> {
+        let Some(shelf) = self.shelf() else {
+            return Ok(());
+        };
+        if !shelf.sealed_download(id) {
+            return Ok(());
+        }
+        let label = self.label(id).await;
+        let shelf = shelf.clone();
+        let id = id.to_owned();
+        tokio::task::spawn_blocking(move || shelf.unseal(&id, label)).await?
+    }
+
     /// Resolves once the whole track has arrived, or its download has ended some other way.
     /// The engine reports it so the next track can be fetched without taking bandwidth from
     /// this one. The default answers at once, which suits a track that is already on disk.
@@ -1525,15 +1539,7 @@ async fn unseal<F: Fetch>(fetch: &F, ids: Vec<String>) {
     };
     shelf.settle().await;
     for id in ids {
-        if !shelf.sealed_download(&id) {
-            continue;
-        }
-        let label = fetch.label(&id).await;
-        let worker = shelf.clone();
-        let rewritten = tokio::task::spawn_blocking(move || worker.unseal(&id, label))
-            .await
-            .map_err(anyhow::Error::from)
-            .and_then(|rewritten| rewritten);
+        let rewritten = fetch.migrate_download(&id).await;
         if let Err(error) = rewritten {
             log::warn!(
                 "playback: cannot rewrite a {} download: {error:#}",

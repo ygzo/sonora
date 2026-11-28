@@ -1,0 +1,97 @@
+{
+  "scope": "Cross-check native-port formulas against complete public-fixture producer runs.",
+  "capture_used": false,
+  "new_native_invocations": 0,
+  "cases": [
+    {
+      "name": "public_hex",
+      "input_hex": "30313233343536373839616263646566",
+      "expected_length": 147,
+      "producer_result_sha256": "d881d9bae9f32bd141a55fafbceafc72d1cbff4086900cee77d56dbdf9eb584b",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 205295
+    },
+    {
+      "name": "zero_ascii",
+      "input_hex": "30303030303030303030303030303030",
+      "expected_length": 185,
+      "producer_result_sha256": "b547a72c641f6773b30a69ae41c0e8b486234660e1511e231e548069af692629",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 206321
+    },
+    {
+      "name": "hex_f",
+      "input_hex": "66666666666666666666666666666666",
+      "expected_length": 116,
+      "producer_result_sha256": "0aa090d989d67c55038ccf618db65d5c9583ce8d1940b32975dbd228db32cb49",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 204458
+    },
+    {
+      "name": "uppercase",
+      "input_hex": "30313233343536373839414243444546",
+      "expected_length": 86,
+      "producer_result_sha256": "df7de87755c06bf58bad4090f161d741bb717b5b4956be83a7177c5c18e03782",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 203648
+    },
+    {
+      "name": "nonhex_ascii",
+      "input_hex": "4142434445464748494a4b4c4d4e4f50",
+      "expected_length": 190,
+      "producer_result_sha256": "5f33326a2bd4d68ecf5c952ec4b35f74270c5e126018524d1a0c68ff0728c5da",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 206456
+    },
+    {
+      "name": "utf8",
+      "input_hex": "c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9",
+      "expected_length": 189,
+      "producer_result_sha256": "358308371b29c900df3109b0b4f470f293a55ea5b7a3a2c66e6810c3b56bd566",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 206429
+    },
+    {
+      "name": "minimum",
+      "input_hex": "2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e",
+      "expected_length": 80,
+      "producer_result_sha256": "cc2743bb068eefe1dacea26605ea5eba1ecc89f6d1be97045a3e423689cfc3b9",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 203486
+    },
+    {
+      "name": "maximum",
+      "input_hex": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f",
+      "expected_length": 200,
+      "producer_result_sha256": "ca9ca16cd6387ca629ff3e71b0bc99d24dc4e1e5b7deb074f76a6b4c4766d46a",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 206726
+    },
+    {
+      "name": "zero_bytes",
+      "input_hex": "00000000000000000000000000000000",
+      "expected_length": 85,
+      "producer_result_sha256": "51e8355c0c9ebff87efebb841e6e9bccbabd34a355d3d88b08057b3880a86154",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 203621
+    },
+    {
+      "name": "high_bytes",
+      "input_hex": "ffffffffffffffffffffffffffffffff",
+      "expected_length": 102,
+      "producer_result_sha256": "c1acb13d2bc1541fa9d705fa833fd87104552befa21c8c94a38025a2ae09ce42",
+      "recurrence_iterations_checked": 371,
+      "initial_material_bytes_checked": 328,
+      "reference_steps": 204080
+    }
+  ]
+}

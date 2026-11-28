@@ -24,7 +24,8 @@ use ui::{
 };
 
 use crate::chrome::{
-    Aside, BarParts, COVER_GAP, PlayerBar, SessionsButton, TitleBarOptions, Volume, jam, members,
+    Aside, BarParts, COVER_GAP, PlayerBar, QualityButton, SessionsButton, TitleBarOptions, Volume,
+    jam, members,
 };
 use crate::shared::menus::ItemMenu;
 use crate::shared::now_playing::track_details;
@@ -183,6 +184,7 @@ pub struct FullscreenView {
     volume_bar: ScrubberState,
     /// The Sessions picker below `Room::Wide`, where the player bar has its own.
     sessions: Entity<SessionsButton>,
+    quality: Entity<QualityButton>,
     over_volume: Option<f32>,
 }
 
@@ -312,6 +314,7 @@ impl FullscreenView {
             dock_natural: Rc::new(Cell::new(Pixels::ZERO)),
             volume_bar: ScrubberState::new("fullscreen-volume"),
             sessions: cx.new(SessionsButton::new),
+            quality: cx.new(QualityButton::new),
             over_volume: None,
         }
     }
@@ -472,6 +475,7 @@ impl FullscreenView {
             || self.pending.is_some()
             || self.context_menu.is_some()
             || self.sessions.read(cx).open()
+            || self.quality.read(cx).open()
             || (self.panel.is_some() && self.aside.read(cx).menu_open())
             || Sonora::global(cx).devices.read(cx).invite().is_some()
     }
@@ -1061,7 +1065,11 @@ impl FullscreenView {
                 .into_any_element(),
             seek: dozing(self.seek(cx), hide).into_any_element(),
             tools: Some(
-                dozing(PlayerBar::tools_like(self.sessions.clone(), cx), hide).into_any_element(),
+                dozing(
+                    PlayerBar::tools_like(self.sessions.clone(), self.quality.clone(), cx),
+                    hide,
+                )
+                .into_any_element(),
             ),
             sound: sound.into_any_element(),
             corner: div()
@@ -1210,7 +1218,11 @@ impl FullscreenView {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(PlayerBar::tools_like(self.sessions.clone(), cx)),
+                            .child(PlayerBar::tools_like(
+                                self.sessions.clone(),
+                                self.quality.clone(),
+                                cx,
+                            )),
                     )
                     .child(
                         div()

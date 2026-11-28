@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sanitized native asset rejection. Private cookies, headers, and pings omitted. -->
+<plist version="1.0"><dict>
+<key>failureType</key><string></string>
+<key>customerMessage</key><string>MZFinance.NoFairplayTokenFailureKey_message</string>
+<key>m-allowed</key><false/>
+<key>cancel-purchase-batch</key><true/>
+</dict></plist>

@@ -1,0 +1,34 @@
+[
+  {
+    "entropy_words": [
+      5489,
+      1,
+      2
+    ],
+    "seconds_low": 1700000000,
+    "microseconds_low": 123456,
+    "seed_word_xors": [
+      26214400,
+      2627156749,
+      919568067,
+      1551469997
+    ],
+    "state_output_sha1": "78b1757bda63612e154e94f09259d35d467a1b5c"
+  },
+  {
+    "entropy_words": [
+      324508639,
+      610839776,
+      2309737967
+    ],
+    "seconds_low": 1700000001,
+    "microseconds_low": 123457,
+    "seed_word_xors": [
+      26214400,
+      1047904352,
+      96390632,
+      3594273139
+    ],
+    "state_output_sha1": "4bfb613b5ff45ea3ce14263cb69710c75e3789fe"
+  }
+]

@@ -5,7 +5,7 @@ use gpui::{
     Window, div, px,
 };
 use i18n::t;
-use music::{Credit, Track};
+use music::{CatalogLossless, Credit, Track};
 use router::{Destination, Link as _};
 use state::{Playback, SongDetail, Sonora};
 use ui::{
@@ -404,7 +404,18 @@ impl SongView {
                             },
                         )
                         .spoken("song-fact-content"),
-                    ),
+                    )
+                    .when_some(track.catalog_lossless, |this, quality| {
+                        let label = match quality {
+                            CatalogLossless::Lossless => t!("song-catalog-lossless"),
+                            CatalogLossless::HiResLossless => t!("song-catalog-hi-res-lossless"),
+                        };
+                        this.child(
+                            Fact::new(t!("song-catalog-quality"), label)
+                                .spoken("song-fact-catalog-quality")
+                                .striped(true),
+                        )
+                    }),
             )
             .into_any_element()
     }

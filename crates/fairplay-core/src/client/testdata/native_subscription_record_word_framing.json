@@ -1,0 +1,114 @@
+[
+  {
+    "word_vector_index": 0,
+    "stream_position": 17,
+    "leading_padding": 15,
+    "trailing_padding": 4,
+    "bytes_consumed": 27
+  },
+  {
+    "word_vector_index": 1,
+    "stream_position": 37,
+    "leading_padding": 10,
+    "trailing_padding": 7,
+    "bytes_consumed": 25
+  },
+  {
+    "word_vector_index": 2,
+    "stream_position": 138,
+    "leading_padding": 17,
+    "trailing_padding": 4,
+    "bytes_consumed": 29
+  },
+  {
+    "word_vector_index": 3,
+    "stream_position": 299,
+    "leading_padding": 8,
+    "trailing_padding": 10,
+    "bytes_consumed": 26
+  },
+  {
+    "word_vector_index": 4,
+    "stream_position": 17,
+    "leading_padding": 16,
+    "trailing_padding": 5,
+    "bytes_consumed": 29
+  },
+  {
+    "word_vector_index": 5,
+    "stream_position": 37,
+    "leading_padding": 8,
+    "trailing_padding": 4,
+    "bytes_consumed": 20
+  },
+  {
+    "word_vector_index": 6,
+    "stream_position": 138,
+    "leading_padding": 10,
+    "trailing_padding": 11,
+    "bytes_consumed": 29
+  },
+  {
+    "word_vector_index": 7,
+    "stream_position": 299,
+    "leading_padding": 15,
+    "trailing_padding": 8,
+    "bytes_consumed": 31
+  },
+  {
+    "word_vector_index": 8,
+    "stream_position": 17,
+    "leading_padding": 8,
+    "trailing_padding": 4,
+    "bytes_consumed": 20
+  },
+  {
+    "word_vector_index": 9,
+    "stream_position": 37,
+    "leading_padding": 5,
+    "trailing_padding": 5,
+    "bytes_consumed": 18
+  },
+  {
+    "word_vector_index": 10,
+    "stream_position": 138,
+    "leading_padding": 9,
+    "trailing_padding": 5,
+    "bytes_consumed": 22
+  },
+  {
+    "word_vector_index": 11,
+    "stream_position": 299,
+    "leading_padding": 11,
+    "trailing_padding": 0,
+    "bytes_consumed": 19
+  },
+  {
+    "word_vector_index": 12,
+    "stream_position": 17,
+    "leading_padding": 7,
+    "trailing_padding": 5,
+    "bytes_consumed": 20
+  },
+  {
+    "word_vector_index": 13,
+    "stream_position": 37,
+    "leading_padding": 7,
+    "trailing_padding": 11,
+    "bytes_consumed": 26
+  },
+  {
+    "word_vector_index": 14,
+    "stream_position": 138,
+    "leading_padding": 9,
+    "trailing_padding": 10,
+    "bytes_consumed": 27
+  },
+  {
+    "word_vector_index": 15,
+    "stream_position": 299,
+    "leading_padding": 10,
+    "trailing_padding": 7,
+    "bytes_consumed": 25
+  }
+]

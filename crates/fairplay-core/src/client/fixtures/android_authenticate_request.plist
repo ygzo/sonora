@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>appleId</key>
+	<string>synthetic&lt;&amp;&gt;雪</string>
+	<key>attempt</key>
+	<string>-7</string>
+	<key>createSession</key>
+	<string>true</string>
+	<key>guid</key>
+	<string>synthetic.device</string>
+	<key>password</key>
+	<string> secret&lt;&amp;&gt;"' </string>
+	<key>rmp</key>
+	<string>0</string>
+	<key>why</key>
+	<string>signIn</string>
+</dict>
+</plist>

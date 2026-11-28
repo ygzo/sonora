@@ -1,0 +1,2 @@
+synthetic_digest_key16=bd23dd8b18bb9acbed79ede15f96b0f8
+synthetic_composed_sk_r1_key16=a4f498cd65ce4c8990f634d4c583c451

@@ -79,6 +79,13 @@ pub trait Body: Send + 'static {
         Ok(())
     }
 
+    /// Copies a readable range into the decoder's buffer. A body may transform the bytes in
+    /// memory while keeping its spool in the original form.
+    fn read(&mut self, spool: &mut Spool, start: usize, out: &mut [u8]) -> io::Result<()> {
+        self.ready(spool, start..start + out.len())?;
+        spool.read_at(start, out)
+    }
+
     /// Whether the spool will hold decrypted media, which has to stay in memory and never
     /// reach a file, even an unlinked one whose pages get written back.
     fn confidential(&self) -> bool {
@@ -674,8 +681,7 @@ impl<B: Body> Read for Reader<B> {
                 };
                 let start = self.place(self.at) as usize;
                 let end = (start + wanted).min(self.place(limit) as usize);
-                body.ready(spool, start..end)?;
-                spool.read_at(start, &mut out[..end - start])?;
+                body.read(spool, start, &mut out[..end - start])?;
                 self.at += (end - start) as u64;
                 return Ok(end - start);
             }

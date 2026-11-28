@@ -21,8 +21,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use music::{
-    Album, Artist, ArtistProfile, ArtistRef, PinTarget, PinTargetKind, Playlist, ReleaseType,
-    SavedArtist, Track, calendar,
+    Album, Artist, ArtistProfile, ArtistRef, CatalogLossless, PinTarget, PinTargetKind, Playlist,
+    ReleaseType, SavedArtist, Track, calendar,
 };
 use serde::Deserialize;
 use serde::de::value::MapAccessDeserializer;
@@ -190,6 +190,10 @@ pub struct Attributes<'a> {
     pub kind: Leaf<'a>,
     #[serde(deserialize_with = "loose")]
     pub genre_names: Vec<Leaf<'a>>,
+    #[serde(deserialize_with = "loose")]
+    pub audio_variants: Vec<Leaf<'a>>,
+    #[serde(deserialize_with = "loose")]
+    pub audio_traits: Vec<Leaf<'a>>,
     /// Present whenever Apple sent play parameters, which is what makes a song streamable. Apple
     /// sends null for a song that does not stream, and that reads as absent.
     #[serde(deserialize_with = "nullable")]
@@ -959,6 +963,10 @@ pub fn library_song(value: &Resource, root: &str) -> Option<Track> {
     if let Some(playable) = playable {
         track.playable = playable;
     }
+    if !streams {
+        // A stale catalog match may build the metadata, even when playback uses a different song.
+        track.catalog_lossless = None;
+    }
     track.added_at = attributes
         .and_then(|attributes| moment(attributes.date_added.as_str()))
         .or(track.added_at);
@@ -1388,8 +1396,24 @@ fn song_as(value: &Resource, id: String, root: &str) -> Option<Track> {
             .collect(),
         languages: Vec::new(),
         credits: Vec::new(),
+        catalog_lossless: catalog_lossless(attributes),
         ..Track::default()
     })
+}
+
+/// Apple names these flags audioTraits in some catalog responses and audioVariants in others.
+fn catalog_lossless(attributes: &Attributes) -> Option<CatalogLossless> {
+    let has = |name| {
+        attributes
+            .audio_variants
+            .iter()
+            .chain(&attributes.audio_traits)
+            .any(|value| value.as_str() == Some(name))
+    };
+    if has("hi-res-lossless") {
+        return Some(CatalogLossless::HiResLossless);
+    }
+    has("lossless").then_some(CatalogLossless::Lossless)
 }
 
 /// One row of a listing, or nothing when its text is not JSON.

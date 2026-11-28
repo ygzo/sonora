@@ -1,0 +1,11 @@
+{
+  "records": 14,
+  "body_sha256": "2fa68185f86052d23f2f93d3692dc1334e05f22104a34ae90085a51e2d0502f1",
+  "synthetic_value_formula": "(record_index*17 + byte_index*29 + 3) mod 256",
+  "explicit_synthetic_padding_formula": "(record_index*11 + byte_index*7 + 5) mod 256",
+  "original_x86_instructions_evaluated": 2014,
+  "original_header_bytes_verified": 224,
+  "original_byte_load_store_pairs_verified": 300,
+  "padding_generation_claimed": false,
+  "provenance": "Immutable code-derived tag literals; universal original x86 tag/length serializer proof and synthetic execution of original header plus actual copy instructions. Padding is an explicit synthetic test input. No account snapshot or native addresses."
+}

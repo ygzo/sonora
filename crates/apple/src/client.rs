@@ -95,6 +95,8 @@ const SONGS_QUERY: &[(&str, &str)] = &[
 ];
 const CATALOG_QUERY: &[(&str, &str)] = &[("include", "catalog")];
 const ALBUMS_QUERY: &[(&str, &str)] = &[("include", "catalog,artists"), ALBUM_ARTISTS];
+/// The extended audio variants are requested on song pages only.
+const AUDIO_VARIANTS: (&str, &str) = ("extend[songs]", "audioVariants");
 
 /// How long opening a connection may take, shared out across every address the host resolves
 /// to. Without it an unreachable Apple edge holds a request for the OS connect timeout, 21 s
@@ -1038,7 +1040,7 @@ impl AppleClient {
     ///
     /// The loudness is the catalog's own audio analysis: integrated LUFS and a true peak in
     /// dBFS. The same figures sit in the `ludt` box of Apple's enhanced HLS encodes, but the
-    /// Widevine encode this path plays carries no `udta` at all.
+    /// streaming rendition does not always include that analysis.
     pub async fn playback_details(&self, id: &str) -> Details {
         if Self::is_mine(id) {
             return Details::default();
@@ -1533,10 +1535,11 @@ impl MusicApi for AppleClient {
     /// A catalog song or library song, with its artists and album so both are somewhere to go.
     async fn track(&self, track_id: &str) -> Result<Track> {
         if Self::is_mine(track_id) {
+            let query = [SONGS_QUERY, &[AUDIO_VARIANTS]].concat();
             let body = self
                 .get(
                     &format!("/me/library/songs/{}", escape::component(track_id)),
-                    SONGS_QUERY,
+                    &query,
                 )
                 .await?;
             let answered: wire::Answer = wire::answer(&body);
@@ -1550,7 +1553,7 @@ impl MusicApi for AppleClient {
         let body = self
             .get(
                 &self.catalog(&format!("/songs/{}", escape::component(track_id))),
-                &[("include[songs]", "artists,albums")],
+                &[("include[songs]", "artists,albums"), AUDIO_VARIANTS],
             )
             .await?;
         let answered: wire::Answer = wire::answer(&body);

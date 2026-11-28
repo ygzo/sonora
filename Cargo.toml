@@ -1,7 +1,16 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["vendor"]
+# The imported protocol sources are local dependencies with their own manifests.
+exclude = [
+    "vendor",
+    "crates/fairplay-core",
+    "crates/fairplay-protocol-kernels",
+    "crates/fairplay-request-kernel",
+    "crates/fairplay-session-kernel",
+    "crates/fairplay-setup-kernel",
+    "crates/fairplay-table-kernel",
+]
 
 [workspace.package]
 version = "0.50.3"
@@ -21,6 +30,8 @@ cli = { path = "crates/cli" }
 deezer = { path = "crates/deezer" }
 embed = { path = "crates/embed" }
 engine = { path = "crates/engine" }
+fairplay = { path = "crates/fairplay" }
+fairplay-core = { path = "crates/fairplay-core", features = ["http", "sample-material"] }
 i18n = { path = "crates/i18n" }
 icons = { path = "crates/icons" }
 input = { path = "crates/input" }
@@ -46,6 +57,8 @@ views = { path = "crates/views" }
 webview = { path = "crates/webview" }
 widevine = { path = "crates/widevine" }
 youtube = { path = "crates/youtube" }
+
+url = "2"
 
 alsa = "0.11"
 anyhow = "1.0"
@@ -309,6 +322,20 @@ opt-level = 2
 [profile.dev.package.views]
 debug = false
 opt-level = 2
+
+# The generated FairPlay kernels overflow LLVM's debug-info recursion on macOS.
+[profile.dev.package.fairplay-protocol-kernels]
+debug = false
+[profile.dev.package.fairplay-request-kernel]
+debug = false
+[profile.dev.package.fairplay-session-kernel]
+debug = false
+[profile.dev.package.fairplay-setup-kernel]
+debug = false
+[profile.dev.package.fairplay-table-kernel]
+debug = false
+[profile.dev.package.fairplay-core]
+debug = false
 
 [profile.dev.package."*"]
 debug = false

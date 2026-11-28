@@ -20,7 +20,7 @@ use super::rows::{dashed, drill};
 use super::{Group, SettingsView, Slot};
 use crate::shared::device_code::device_code;
 use crate::shared::local;
-use crate::shared::popups::{AccountPicker, CookiePrompt, CredentialsPrompt};
+use crate::shared::popups::{AccountPicker, CookiePrompt, CredentialsPrompt, VerificationPrompt};
 use crate::shared::text;
 
 /// The icon beside a provider's sign-in error.
@@ -1268,6 +1268,12 @@ impl SettingsView {
             return;
         };
         self.clear_credentials(cx);
+        if slug == "apple" {
+            self.secret.update(cx, |input, cx| {
+                input.set_text("", cx);
+                input.set_hint("login-apple-verification-label", cx);
+            });
+        }
         self.session.update(cx, |session, cx| {
             session.sign_in(
                 slug,
@@ -1348,6 +1354,12 @@ impl SettingsView {
             .on_cancel(cx.listener(|this, _, _, cx| this.abandon(cx)))
     }
 
+    pub(super) fn verification_prompt(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        VerificationPrompt::new(self.secret.clone())
+            .on_submit(cx.listener(|this, _, _, cx| this.submit_secret(cx)))
+            .on_cancel(cx.listener(|this, _, _, cx| this.abandon(cx)))
+    }
+
     /// The buttons that start one sign-in method. A cookie sign-in yields the browser window
     /// only where a backend can draw one, and always the manual paste beside it.
     pub(super) fn method_buttons(
@@ -1407,7 +1419,10 @@ impl SettingsView {
             ),
             SignIn::Credentials { .. } => (
                 format!("connect-{slug}-server"),
-                t!("login-sign-in", provider = provider),
+                match slug {
+                    "apple" => t!("login-apple-native-method"),
+                    _ => t!("login-sign-in", provider = provider),
+                },
             ),
         };
 

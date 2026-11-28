@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>accountInfo</key>
+	<dict>
+		<key>accountName</key>
+		<string>unused-fallback</string>
+		<key>appleId</key>
+		<string>fixture@example.invalid</string>
+		<key>dsPersonId</key>
+		<integer>1234567890123</integer>
+	</dict>
+	<key>passwordToken</key>
+	<string>unused-token-fallback</string>
+	<key>xToken</key>
+	<string>synthetic-xtoken</string>
+</dict>
+</plist>

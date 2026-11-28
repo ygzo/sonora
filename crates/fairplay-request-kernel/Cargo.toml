@@ -1,0 +1,20 @@
+[package]
+name = "fairplay-request-kernel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/WorldObservationLog/Temari"
+publish = false
+
+[dev-dependencies]
+serde_json = "1.0"
+
+# Public integration tests (if any) reuse the normal library artifact.
+[lib]
+test = false
+
+# The imported protocol and generated kernels retain their source lint settings.
+[lints]
+
+[workspace]

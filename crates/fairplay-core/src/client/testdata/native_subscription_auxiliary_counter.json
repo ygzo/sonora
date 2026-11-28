@@ -1,0 +1,138 @@
+{
+  "synthetic_only": true,
+  "original_x86_instructions_evaluated": 198,
+  "cases": [
+    {
+      "encoded_word": 0,
+      "logical_counter": 2627673969
+    },
+    {
+      "encoded_word": 1,
+      "logical_counter": 2627673970
+    },
+    {
+      "encoded_word": 4294967295,
+      "logical_counter": 2627673968
+    },
+    {
+      "encoded_word": 4294967294,
+      "logical_counter": 2627673967
+    },
+    {
+      "encoded_word": 1667293326,
+      "logical_counter": 4294967295
+    },
+    {
+      "encoded_word": 1667293327,
+      "logical_counter": 0
+    },
+    {
+      "encoded_word": 1667293328,
+      "logical_counter": 1
+    },
+    {
+      "encoded_word": 2147483647,
+      "logical_counter": 480190320
+    },
+    {
+      "encoded_word": 2147483648,
+      "logical_counter": 480190321
+    },
+    {
+      "encoded_word": 1035103955,
+      "logical_counter": 3662777924
+    },
+    {
+      "encoded_word": 1713085553,
+      "logical_counter": 45792226
+    },
+    {
+      "encoded_word": 664077266,
+      "logical_counter": 3291751235
+    },
+    {
+      "encoded_word": 3517529607,
+      "logical_counter": 1850236280
+    },
+    {
+      "encoded_word": 3809905343,
+      "logical_counter": 2142612016
+    },
+    {
+      "encoded_word": 3025656079,
+      "logical_counter": 1358362752
+    },
+    {
+      "encoded_word": 2060101099,
+      "logical_counter": 392807772
+    },
+    {
+      "encoded_word": 346552255,
+      "logical_counter": 2974226224
+    },
+    {
+      "encoded_word": 3046058905,
+      "logical_counter": 1378765578
+    },
+    {
+      "encoded_word": 1528404399,
+      "logical_counter": 4156078368
+    },
+    {
+      "encoded_word": 6582859,
+      "logical_counter": 2634256828
+    },
+    {
+      "encoded_word": 1877642184,
+      "logical_counter": 210348857
+    },
+    {
+      "encoded_word": 1606834351,
+      "logical_counter": 4234508320
+    },
+    {
+      "encoded_word": 4168150728,
+      "logical_counter": 2500857401
+    },
+    {
+      "encoded_word": 4226303193,
+      "logical_counter": 2559009866
+    },
+    {
+      "encoded_word": 3189218750,
+      "logical_counter": 1521925423
+    },
+    {
+      "encoded_word": 902348728,
+      "logical_counter": 3530022697
+    },
+    {
+      "encoded_word": 2273084399,
+      "logical_counter": 605791072
+    },
+    {
+      "encoded_word": 324887843,
+      "logical_counter": 2952561812
+    },
+    {
+      "encoded_word": 1575073478,
+      "logical_counter": 4202747447
+    },
+    {
+      "encoded_word": 1362966576,
+      "logical_counter": 3990640545
+    },
+    {
+      "encoded_word": 898358181,
+      "logical_counter": 3526032150
+    },
+    {
+      "encoded_word": 3292000762,
+      "logical_counter": 1624707435
+    },
+    {
+      "encoded_word": 3574963806,
+      "logical_counter": 1907670479
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+[package]
+name = "fairplay-table-kernel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/WorldObservationLog/Temari"
+publish = false
+description = "Bounded native arithmetic kernel for Temari"
+
+[lib]
+test = false
+path = "src/lib.rs"
+
+# The imported protocol and generated kernels retain their source lint settings.
+[lints]
+
+[workspace]

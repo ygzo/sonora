@@ -1,0 +1,218 @@
+{
+  "synthetic_only": true,
+  "default_record": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "original_x86_codec_cases": [
+    {
+      "source": "node58",
+      "encoded_word": 0,
+      "logical_word": 3788367049
+    },
+    {
+      "source": "node58",
+      "encoded_word": 1,
+      "logical_word": 3788367050
+    },
+    {
+      "source": "node58",
+      "encoded_word": 506600247,
+      "logical_word": 0
+    },
+    {
+      "source": "node58",
+      "encoded_word": 506600248,
+      "logical_word": 1
+    },
+    {
+      "source": "node58",
+      "encoded_word": 4294967295,
+      "logical_word": 3788367048
+    },
+    {
+      "source": "node58",
+      "encoded_word": 2052647324,
+      "logical_word": 1546047077
+    },
+    {
+      "source": "node58",
+      "encoded_word": 3184632882,
+      "logical_word": 2678032635
+    },
+    {
+      "source": "node58",
+      "encoded_word": 922400026,
+      "logical_word": 415799779
+    },
+    {
+      "source": "node58",
+      "encoded_word": 2165526911,
+      "logical_word": 1658926664
+    },
+    {
+      "source": "node58",
+      "encoded_word": 3574191782,
+      "logical_word": 3067591535
+    },
+    {
+      "source": "node58",
+      "encoded_word": 3720678585,
+      "logical_word": 3214078338
+    },
+    {
+      "source": "node58",
+      "encoded_word": 2928930393,
+      "logical_word": 2422330146
+    },
+    {
+      "source": "node58",
+      "encoded_word": 2382539939,
+      "logical_word": 1875939692
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 0,
+      "logical_word": 2918656027
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 1,
+      "logical_word": 2918656028
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 1376311269,
+      "logical_word": 0
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 1376311270,
+      "logical_word": 1
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 4294967295,
+      "logical_word": 2918656026
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 844586200,
+      "logical_word": 3763242227
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 1197686531,
+      "logical_word": 4116342558
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 2185504720,
+      "logical_word": 809193451
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 2026042616,
+      "logical_word": 649731347
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 558437926,
+      "logical_word": 3477093953
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 551901215,
+      "logical_word": 3470557242
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 3818516699,
+      "logical_word": 2442205430
+    },
+    {
+      "source": "flag1670",
+      "encoded_word": 3833905239,
+      "logical_word": 2457593970
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 0,
+      "logical_word": 4105104594
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 1,
+      "logical_word": 4105104595
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 189862702,
+      "logical_word": 0
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 189862703,
+      "logical_word": 1
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 4294967295,
+      "logical_word": 4105104593
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 1089726365,
+      "logical_word": 899863663
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 4144296997,
+      "logical_word": 3954434295
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 1667981782,
+      "logical_word": 1478119080
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 1334513993,
+      "logical_word": 1144651291
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 3986327388,
+      "logical_word": 3796464686
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 38635740,
+      "logical_word": 4143740334
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 2744884673,
+      "logical_word": 2555021971
+    },
+    {
+      "source": "flag1674",
+      "encoded_word": 1330572232,
+      "logical_word": 1140709530
+    }
+  ]
+}

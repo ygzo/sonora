@@ -1,0 +1,226 @@
+[
+  {
+    "virtual_storage_low": 3331870048,
+    "encoding_word": 739689534,
+    "slot": 0,
+    "candidate": 0,
+    "stored": 42
+  },
+  {
+    "virtual_storage_low": 380806784,
+    "encoding_word": 4284582382,
+    "slot": 0,
+    "candidate": 255,
+    "stored": 78
+  },
+  {
+    "virtual_storage_low": 3898435776,
+    "encoding_word": 565427088,
+    "slot": 1,
+    "candidate": 0,
+    "stored": 172
+  },
+  {
+    "virtual_storage_low": 2259672464,
+    "encoding_word": 2527292227,
+    "slot": 1,
+    "candidate": 255,
+    "stored": 157
+  },
+  {
+    "virtual_storage_low": 617740608,
+    "encoding_word": 1699210624,
+    "slot": 2,
+    "candidate": 0,
+    "stored": 8
+  },
+  {
+    "virtual_storage_low": 2474538800,
+    "encoding_word": 2274685365,
+    "slot": 2,
+    "candidate": 255,
+    "stored": 254
+  },
+  {
+    "virtual_storage_low": 2797015760,
+    "encoding_word": 3393296073,
+    "slot": 3,
+    "candidate": 0,
+    "stored": 169
+  },
+  {
+    "virtual_storage_low": 200535856,
+    "encoding_word": 1699459913,
+    "slot": 3,
+    "candidate": 255,
+    "stored": 50
+  },
+  {
+    "virtual_storage_low": 224067184,
+    "encoding_word": 536898881,
+    "slot": 4,
+    "candidate": 0,
+    "stored": 125
+  },
+  {
+    "virtual_storage_low": 405264976,
+    "encoding_word": 3693413241,
+    "slot": 4,
+    "candidate": 255,
+    "stored": 21
+  },
+  {
+    "virtual_storage_low": 249440368,
+    "encoding_word": 2255340859,
+    "slot": 5,
+    "candidate": 0,
+    "stored": 228
+  },
+  {
+    "virtual_storage_low": 3233233200,
+    "encoding_word": 1477736105,
+    "slot": 5,
+    "candidate": 255,
+    "stored": 168
+  },
+  {
+    "virtual_storage_low": 441142736,
+    "encoding_word": 428419250,
+    "slot": 6,
+    "candidate": 0,
+    "stored": 80
+  },
+  {
+    "virtual_storage_low": 3344540592,
+    "encoding_word": 4238243187,
+    "slot": 6,
+    "candidate": 255,
+    "stored": 252
+  },
+  {
+    "virtual_storage_low": 4223982624,
+    "encoding_word": 3284078341,
+    "slot": 7,
+    "candidate": 0,
+    "stored": 155
+  },
+  {
+    "virtual_storage_low": 603249008,
+    "encoding_word": 3847740490,
+    "slot": 7,
+    "candidate": 255,
+    "stored": 208
+  },
+  {
+    "virtual_storage_low": 3252218176,
+    "encoding_word": 913248462,
+    "slot": 8,
+    "candidate": 0,
+    "stored": 248
+  },
+  {
+    "virtual_storage_low": 791084720,
+    "encoding_word": 2467944576,
+    "slot": 8,
+    "candidate": 255,
+    "stored": 134
+  },
+  {
+    "virtual_storage_low": 3264964128,
+    "encoding_word": 3997208990,
+    "slot": 9,
+    "candidate": 0,
+    "stored": 81
+  },
+  {
+    "virtual_storage_low": 2730827344,
+    "encoding_word": 3240136454,
+    "slot": 9,
+    "candidate": 255,
+    "stored": 81
+  },
+  {
+    "virtual_storage_low": 1444030704,
+    "encoding_word": 1225969649,
+    "slot": 10,
+    "candidate": 0,
+    "stored": 30
+  },
+  {
+    "virtual_storage_low": 3334330208,
+    "encoding_word": 3966795063,
+    "slot": 10,
+    "candidate": 255,
+    "stored": 228
+  },
+  {
+    "virtual_storage_low": 3499617664,
+    "encoding_word": 3010988691,
+    "slot": 11,
+    "candidate": 0,
+    "stored": 169
+  },
+  {
+    "virtual_storage_low": 267222768,
+    "encoding_word": 808900402,
+    "slot": 11,
+    "candidate": 255,
+    "stored": 116
+  },
+  {
+    "virtual_storage_low": 1104050512,
+    "encoding_word": 989389041,
+    "slot": 12,
+    "candidate": 0,
+    "stored": 149
+  },
+  {
+    "virtual_storage_low": 161601824,
+    "encoding_word": 2014342670,
+    "slot": 12,
+    "candidate": 255,
+    "stored": 251
+  },
+  {
+    "virtual_storage_low": 3136748160,
+    "encoding_word": 471268096,
+    "slot": 13,
+    "candidate": 0,
+    "stored": 129
+  },
+  {
+    "virtual_storage_low": 668413536,
+    "encoding_word": 2204411443,
+    "slot": 13,
+    "candidate": 255,
+    "stored": 207
+  },
+  {
+    "virtual_storage_low": 3636416192,
+    "encoding_word": 3379817766,
+    "slot": 14,
+    "candidate": 0,
+    "stored": 240
+  },
+  {
+    "virtual_storage_low": 1734031120,
+    "encoding_word": 2231693211,
+    "slot": 14,
+    "candidate": 255,
+    "stored": 36
+  },
+  {
+    "virtual_storage_low": 417461840,
+    "encoding_word": 3081479713,
+    "slot": 15,
+    "candidate": 0,
+    "stored": 76
+  },
+  {
+    "virtual_storage_low": 1289207120,
+    "encoding_word": 2629249423,
+    "slot": 15,
+    "candidate": 255,
+    "stored": 171
+  }
+]

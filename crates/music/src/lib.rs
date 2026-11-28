@@ -32,11 +32,11 @@ pub use calendar::ReleaseDate;
 pub use models::SearchPart;
 pub use models::{
     Album, AlbumCatalogue, AlbumDetail, Arrival, Artist, ArtistCatalogue, ArtistProfile, ArtistRef,
-    Contributor, CoverSize, Credit, Found, Genre, GenreDetail, GenreItem, GenreSection, HomeFeed,
-    ImportedPlaylist, Lyrics, LyricsHit, LyricsLane, LyricsLine, LyricsQuery, LyricsWord,
-    PinOutcome, PinTarget, PinTargetKind, Playlist, PlaylistDetail, ReleaseType, RomanizedText,
-    SavedArtist, ScanReport, Track, TrackKey, TrackTags, UserDetail, UserProfile, Voice,
-    WritingSystem,
+    CatalogLossless, Contributor, CoverSize, Credit, Found, Genre, GenreDetail, GenreItem,
+    GenreSection, HomeFeed, ImportedPlaylist, Lyrics, LyricsHit, LyricsLane, LyricsLine,
+    LyricsQuery, LyricsWord, PinOutcome, PinTarget, PinTargetKind, Playlist, PlaylistDetail,
+    ReleaseType, RomanizedText, SavedArtist, ScanReport, Track, TrackKey, TrackTags, UserDetail,
+    UserProfile, Voice, WritingSystem,
 };
 pub use redact::redact;
 pub use smart::{
@@ -1278,6 +1278,8 @@ pub enum SignInPrompt {
     /// provider notices the end of the sign-in itself, so nothing is handed back.
     Window(String),
     Secret,
+    /// A one-time verification code the listener must enter to finish signing in.
+    VerificationCode,
 }
 
 pub type PromptSink = Arc<dyn Fn(SignInPrompt) + Send + Sync>;

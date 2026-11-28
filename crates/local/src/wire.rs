@@ -685,6 +685,7 @@ pub fn track_from_file(
             bpm,
             languages: languages.iter().map(|code| language_code(code)).collect(),
             credits,
+            catalog_lossless: None,
         },
         fingerprint: None,
         readable,

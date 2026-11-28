@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>keybag</key>
+	<data>
+	AP8R
+	</data>
+	<key>settingInfo</key>
+	<string>AAEC+v8=</string>
+	<key>transportKey</key>
+	<string>ECAwQA==</string>
+	<key>unknown</key>
+	<dict>
+		<key>nested</key>
+		<array>
+			<true/>
+			<integer>1</integer>
+			<string>ignored</string>
+		</array>
+	</dict>
+</dict>
+</plist>

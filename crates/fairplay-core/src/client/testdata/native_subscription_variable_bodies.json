@@ -1,0 +1,18 @@
+[
+  {
+    "retained_length": 17,
+    "body_bytes": 592,
+    "body_sha256": "9c88dfd40c89fcbb363040d8ed66997c79c49992b2d18d1a1436eb8e8003f8a0",
+    "original_x86_instructions_evaluated": 1824,
+    "native_default_retained_initializer_used": true,
+    "provenance": "Original header and copy instructions over synthetic values/padding, with native-observed retained-field length."
+  },
+  {
+    "retained_length": 111,
+    "body_bytes": 672,
+    "body_sha256": "51043dca17817a9afdb10034e7cdca4e82bf61346ad397fde76662d29d9d53da",
+    "original_x86_instructions_evaluated": 2012,
+    "native_default_retained_initializer_used": false,
+    "provenance": "Original header and copy instructions over synthetic values/padding, with native-observed retained-field length."
+  }
+]

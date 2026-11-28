@@ -1,7 +1,9 @@
 use std::time::Instant;
 
 use crate::shared::device_code::device_code;
-use crate::shared::popups::{AccountPicker, CookiePrompt, Credentials, CredentialsPrompt};
+use crate::shared::popups::{
+    AccountPicker, CookiePrompt, Credentials, CredentialsPrompt, VerificationPrompt,
+};
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
@@ -152,6 +154,12 @@ impl LoginView {
             return;
         };
         self.clear_credentials(cx);
+        if slug == "apple" {
+            self.secret.update(cx, |input, cx| {
+                input.set_text("", cx);
+                input.set_hint("login-apple-verification-label", cx);
+            });
+        }
         self.start(
             slug,
             SignIn::Credentials {
@@ -521,7 +529,10 @@ impl LoginView {
             };
             buttons.push(
                 Button::new(SharedString::from(id))
-                    .label(t!("login-sign-in", provider = provider))
+                    .label(match (&method, slug) {
+                        (SignIn::Credentials { .. }, "apple") => t!("login-apple-native-method"),
+                        _ => t!("login-sign-in", provider = provider),
+                    })
                     .primary()
                     .disabled(pending)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -651,6 +662,7 @@ impl Render for LoginView {
             Some(SignInPrompt::Code { code, url }) => Some((code.clone(), url.clone())),
             _ => None,
         };
+        let verification = matches!(prompt, Some(SignInPrompt::VerificationCode));
         let url = match prompt {
             Some(SignInPrompt::Url(url)) => Some(url),
             _ => None,
@@ -659,6 +671,7 @@ impl Render for LoginView {
         // only one dialog is ever up: a prompt the sign-in raised hides the choice behind it
         let taken = accounts.is_some()
             || code.is_some()
+            || verification
             || manual_secret.is_some()
             || self.credentials_for.is_some();
         let choosing = self.choosing.filter(|_| !taken);
@@ -755,6 +768,13 @@ impl Render for LoginView {
             )
             .when_some(manual_secret, |this, (slug, provider)| {
                 this.child(self.secret_prompt(slug, provider, cx).into_any_element())
+            })
+            .when(verification, |this| {
+                this.child(
+                    VerificationPrompt::new(self.secret.clone())
+                        .on_submit(cx.listener(|this, _, _, cx| this.submit_secret(cx)))
+                        .on_cancel(cx.listener(|this, _, _, cx| this.abandon(cx))),
+                )
             })
             .when(self.credentials_for.is_some(), |this| {
                 this.child(self.credentials_prompt(cx).into_any_element())

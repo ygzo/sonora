@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+aes.workspace = true
 anyhow.workspace = true
 ardftsrc.workspace = true
 async-trait.workspace = true

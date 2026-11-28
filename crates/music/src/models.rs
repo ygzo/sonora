@@ -82,6 +82,13 @@ pub struct ScanReport {
     pub album_move_paths: std::collections::HashMap<String, Vec<String>>,
 }
 
+/// The highest lossless quality advertised for a song in its provider's catalog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CatalogLossless {
+    Lossless,
+    HiResLossless,
+}
+
 /// A song or episode as a provider lists it. The default is an unplayable track with no id, so a
 /// caller that builds one from `..Default::default()` sets `playable` itself.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -115,6 +122,9 @@ pub struct Track {
     pub bpm: Option<f32>,
     pub languages: Vec<String>,
     pub credits: Vec<Credit>,
+    /// Catalog availability, independent of the quality Sonora is streaming.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub catalog_lossless: Option<CatalogLossless>,
 }
 
 impl Track {

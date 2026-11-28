@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Live response shape with synthetic ID/URLs. Authorization, account fields,
+     download keys, sinfs, chunks, artwork and other unused metadata removed. -->
+<plist version="1.0"><dict>
+<key>status</key><integer>0</integer>
+<key>songList</key><array><dict>
+<key>songId</key><integer>123</integer>
+<key>hls-playlist-url</key><string>https://example.test/native.m3u8</string>
+<key>assets</key><array>
+<dict><key>flavor</key><string>HQ</string><key>URL</key><string>https://example.test/hq.m4p</string></dict>
+<dict><key>flavor</key><string>LW</string><key>URL</key><string>https://example.test/lw.m4p</string></dict>
+<dict><key>flavor</key><string>SLW</string><key>URL</key><string>https://example.test/slw.m4p</string></dict>
+<dict><key>flavor</key><string>LWHQ</string><key>URL</key><string>https://example.test/lwhq.m4p</string></dict>
+</array></dict></array>
+</dict></plist>

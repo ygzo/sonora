@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>amd-finish-provisioning</key>
+	<string>https://example.test/finish?a=1&amp;b=2</string>
+	<key>md-finish-provisioning</key>
+	<string>https://account.example.test/finish</string>
+	<key>unrelated</key>
+	<array>
+		<integer>1</integer>
+		<true/>
+	</array>
+</dict>
+</plist>
