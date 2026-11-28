@@ -6,6 +6,7 @@ const CANDIDATES: usize = 3;
 pub fn hit(source: &'static str, query: &LyricsQuery, lyrics: Lyrics) -> LyricsHit {
     LyricsHit {
         source,
+        via: None,
         trust: TRUST,
         lyrics,
         instrumental: false,

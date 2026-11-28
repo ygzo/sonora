@@ -18,6 +18,9 @@ const CAPACITY: usize = 500;
 #[derive(Serialize, Deserialize)]
 struct Kept {
     stored: u64,
+    /// Whether the Apple Music answer included its direct source.
+    #[serde(default)]
+    direct_apple: bool,
     #[serde(default)]
     answered: Vec<String>,
     #[serde(default)]
@@ -27,6 +30,8 @@ struct Kept {
 #[derive(Serialize, Deserialize)]
 struct Held {
     source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    via: Option<String>,
     #[serde(default)]
     trust: u32,
     lyrics: Sheet,
@@ -80,15 +85,17 @@ impl Sheets {
         let kept: Kept = serde_json::from_str(&value)
             .inspect_err(|error| log::warn!("lyrics: cannot read the cached sheet: {error}"))
             .ok()?;
+        let legacy = !kept.direct_apple;
         let answered = kept
             .answered
             .iter()
+            .filter(|source| !legacy || source.as_str() != lyrics::LRC_RED)
             .filter_map(|source| known.iter().copied().find(|name| name == source))
             .collect();
         let hits = kept
             .hits
             .into_iter()
-            .filter_map(|held| held.hit(known))
+            .filter_map(|held| held.hit(known, legacy))
             .collect();
         Some((hits, answered))
     }
@@ -99,6 +106,7 @@ impl Sheets {
             key,
             kept: Kept {
                 stored: now(),
+                direct_apple: true,
                 answered: answered.iter().map(|name| (*name).to_owned()).collect(),
                 hits: hits.iter().map(Held::of).collect(),
             },
@@ -144,6 +152,7 @@ impl Held {
     fn of(hit: &LyricsHit) -> Self {
         Self {
             source: hit.source.to_owned(),
+            via: hit.via.map(str::to_owned),
             trust: hit.trust,
             lyrics: hit.lyrics.clone(),
             instrumental: hit.instrumental,
@@ -155,10 +164,15 @@ impl Held {
         }
     }
 
-    fn hit(self, known: &[&'static str]) -> Option<LyricsHit> {
+    fn hit(self, known: &[&'static str], legacy: bool) -> Option<LyricsHit> {
         let source = known.iter().copied().find(|name| *name == self.source)?;
         Some(LyricsHit {
             source,
+            via: self
+                .via
+                .as_deref()
+                .and_then(lyrics::intermediary)
+                .or_else(|| (legacy && source == lyrics::LRC_RED).then_some("lrc.red")),
             trust: self.trust,
             lyrics: self.lyrics,
             instrumental: self.instrumental,

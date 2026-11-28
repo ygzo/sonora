@@ -715,6 +715,7 @@ fn keep_displayed_first(hits: &mut Vec<LyricsHit>, displayed: Option<&LyricsHit>
 
 fn same(left: &LyricsHit, right: &LyricsHit) -> bool {
     left.source == right.source
+        && left.via == right.via
         && left.title == right.title
         && left.artist == right.artist
         && left.album == right.album
@@ -777,6 +778,7 @@ mod tests {
     fn hit(source: &'static str, lyrics: Sheet) -> LyricsHit {
         LyricsHit {
             source,
+            via: None,
             lyrics,
             title: "title".to_owned(),
             artist: "artist".to_owned(),

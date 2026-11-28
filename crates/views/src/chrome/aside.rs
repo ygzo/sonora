@@ -269,6 +269,7 @@ enum Dragged<'a> {
 /// in, since the sheet redraws every frame while a song plays.
 struct Credit {
     source: &'static str,
+    via: Option<&'static str>,
     writers: Vec<String>,
     language: i18n::Language,
     lines: CreditLines,
@@ -1263,15 +1264,17 @@ impl Aside {
             let language = i18n::language();
             let fresh = self.credit.as_ref().is_some_and(|credit| {
                 credit.source == hit.source
+                    && credit.via == hit.via
                     && credit.writers == hit.writers
                     && credit.language == language
             });
             if !fresh {
                 self.credit = Some(Credit {
                     source: hit.source,
+                    via: hit.via,
                     writers: hit.writers.clone(),
                     language,
-                    lines: credit_lines(hit.source, &hit.writers),
+                    lines: credit_lines(hit.source, hit.via, &hit.writers),
                 });
             }
         }
@@ -3567,7 +3570,7 @@ fn selected_romanization(
 
 /// Which source a sheet came from, who wrote the song when it names them, and the service it came
 /// through when that service asks to be credited.
-fn credit_lines(source: &str, writers: &[String]) -> CreditLines {
+fn credit_lines(source: &str, intermediary: Option<&str>, writers: &[String]) -> CreditLines {
     let from = match source == lyrics::LOCAL {
         true => t!("lyrics-source-local"),
         false => t!("lyrics-source", source = source),
@@ -3576,8 +3579,8 @@ fn credit_lines(source: &str, writers: &[String]) -> CreditLines {
         let writers = writers.join(", ");
         t!("lyrics-writers", writers = writers.as_str())
     });
-    let via =
-        lyrics::credit(source).map(|credit| (t!("lyrics-via", service = credit.name), credit.url));
+    let via = lyrics::credit(intermediary)
+        .map(|credit| (t!("lyrics-via", service = credit.name), credit.url));
     CreditLines { from, by, via }
 }
 

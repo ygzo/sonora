@@ -99,6 +99,7 @@ impl LyricsProvider for SubsonicLyrics {
             .into_iter()
             .map(|lyrics| LyricsHit {
                 source: NAME,
+                via: None,
                 trust: TRUST,
                 lyrics,
                 instrumental: false,

@@ -89,6 +89,7 @@ impl LyricsProvider for JellyfinLyrics {
         }
         Ok(vec![LyricsHit {
             source: NAME,
+            via: None,
             trust: TRUST,
             lyrics,
             instrumental: false,

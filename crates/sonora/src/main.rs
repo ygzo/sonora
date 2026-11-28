@@ -157,7 +157,10 @@ fn main() -> ExitCode {
             Arc::new(plex::PlexLyrics::new()),
             Arc::new(spotify.lyrics()),
             Arc::new(youtube::YouTubeLyrics::new()),
-            Arc::new(lyric_sources::lrcred::LrcRed::new(lyrics_http.clone())),
+            Arc::new(
+                lyric_sources::lrcred::LrcRed::new(lyrics_http.clone())
+                    .with_direct(Arc::new(apple::AppleLyrics::new())),
+            ),
             Arc::new(lyric_sources::musixmatch::Musixmatch::new(
                 lyrics_http.clone(),
             )),

@@ -81,6 +81,7 @@ impl LyricsProvider for PlexLyrics {
         };
         Ok(vec![LyricsHit {
             source: NAME,
+            via: None,
             trust: TRUST,
             lyrics,
             instrumental: false,

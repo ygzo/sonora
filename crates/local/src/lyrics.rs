@@ -42,6 +42,7 @@ impl LyricsProvider for LocalLyrics {
         };
         Ok(vec![LyricsHit {
             source: LOCAL,
+            via: None,
             trust: TRUST,
             lyrics,
             instrumental: false,

@@ -57,8 +57,13 @@ const LRC_RED_CREDIT: LyricsCredit = LyricsCredit {
 };
 
 /// The credit a sheet from `source` has to carry, or `None` when its source asks for none.
-pub fn credit(source: &str) -> Option<LyricsCredit> {
-    (source == LRC_RED).then_some(LRC_RED_CREDIT)
+pub fn credit(via: Option<&str>) -> Option<LyricsCredit> {
+    (via == Some("lrc.red")).then_some(LRC_RED_CREDIT)
+}
+
+/// Resolves an intermediary retained in the lyrics cache to its known static name.
+pub fn intermediary(name: &str) -> Option<&'static str> {
+    (name == "lrc.red").then_some("lrc.red")
 }
 
 pub fn rank(query: &LyricsQuery, hits: Vec<LyricsHit>) -> Vec<LyricsHit> {
@@ -372,6 +377,7 @@ mod tests {
     fn hit(title: &str, artist: &str, seconds: u64, synced: bool) -> LyricsHit {
         LyricsHit {
             source: "test",
+            via: None,
             trust: 0,
             lyrics: match synced {
                 true => Lyrics::Synced {

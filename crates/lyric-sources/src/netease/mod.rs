@@ -196,6 +196,7 @@ fn hit(song: &Song, sheet: &Sheet) -> Option<LyricsHit> {
 
     Some(LyricsHit {
         source: SOURCE,
+        via: None,
         trust: 0,
         lyrics,
         instrumental: quiet,

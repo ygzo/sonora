@@ -1367,6 +1367,7 @@ mod tests {
     fn hit(lyrics: Sheet) -> LyricsHit {
         LyricsHit {
             source: "test",
+            via: None,
             lyrics,
             ..Default::default()
         }

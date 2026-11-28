@@ -9,6 +9,7 @@
 mod auth;
 mod client;
 mod links;
+mod lyrics;
 mod native;
 mod native_stream;
 mod playback;
@@ -27,6 +28,7 @@ use music::{
 
 use crate::playback::Factory;
 pub use client::AppleClient;
+pub use lyrics::AppleLyrics;
 
 /// The account token a run without a window uses: whatever `SONORA_APPLE_MEDIA_USER_TOKEN`
 /// names, or the one the sign-in window stored.

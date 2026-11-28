@@ -714,6 +714,8 @@ impl LyricsQuery {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LyricsHit {
     pub source: &'static str,
+    /// An intermediary that asks to be credited, when the sheet came through one.
+    pub via: Option<&'static str>,
     pub trust: u32,
     pub lyrics: Lyrics,
     pub instrumental: bool,

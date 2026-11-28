@@ -198,6 +198,7 @@ fn hit(calls: &Calls) -> Option<LyricsHit> {
 
     Some(LyricsHit {
         source: SOURCE,
+        via: None,
         trust: TRUST,
         lyrics: match quiet {
             true => lyrics::plain(""),

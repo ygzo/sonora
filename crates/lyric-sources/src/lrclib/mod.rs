@@ -126,6 +126,7 @@ fn hit(found: Found) -> Option<LyricsHit> {
 
     Some(LyricsHit {
         source: SOURCE,
+        via: None,
         trust: 0,
         lyrics,
         instrumental: found.instrumental,

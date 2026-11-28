@@ -294,6 +294,7 @@ dependencies = [
  "fastrand",
  "futures",
  "log",
+ "lyrics",
  "music",
  "reqwest 0.13.5",
  "ring",

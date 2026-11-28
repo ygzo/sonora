@@ -266,6 +266,7 @@ fn hit(song: &Song, krc: &str, title: &str) -> Option<LyricsHit> {
 
     Some(LyricsHit {
         source: SOURCE,
+        via: None,
         trust: 0,
         lyrics: match quiet {
             true => lyrics::plain(""),
