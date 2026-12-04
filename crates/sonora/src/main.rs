@@ -326,10 +326,7 @@ fn show_window(cx: &mut App) {
                 .update(cx, |_, window, _| window.activate_window())
                 .ok();
         }
-        None => {
-            dock::show(true);
-            open_window(cx);
-        }
+        None => open_window(cx),
     }
     cx.activate(true);
 }

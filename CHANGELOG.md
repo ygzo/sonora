@@ -42,6 +42,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On macOS, the Dock dot stays visible when Sonora keeps running after you close its last window.
 - Play uploaded Apple Music library tracks again.
 - Pinned playlists, albums and artists in the sidebar show their current cover and name, where they used to keep the ones they had when pinned.
 - With Offline as the provider, an artist's menu and page have the favorite heart again.

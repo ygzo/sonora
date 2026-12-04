@@ -50,9 +50,8 @@ pub fn register(lingers: bool, cx: &mut App) {
             cx.remove_global::<HidingToTray>();
         }
         let close_to_tray = hiding || Sonora::global(cx).settings.read(cx).close_to_tray();
-        match lingers && close_to_tray {
-            true => crate::dock::show(false),
-            false => cx.quit(),
+        if !(lingers && close_to_tray) {
+            cx.quit();
         }
     })
     .detach();
