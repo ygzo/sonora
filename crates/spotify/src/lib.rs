@@ -13,6 +13,7 @@ mod playlists;
 mod profiles;
 mod search;
 mod session;
+mod streams;
 mod wire;
 
 use std::sync::Arc;
@@ -65,7 +66,7 @@ impl SpotifyProvider {
     async fn session(&self, session: session::Session) -> Result<ProviderSession> {
         let client = SpotifyClient::new(session.clone());
         let profile = client.profile().await?;
-        let playback = Arc::new(Factory::new(session, client.connect_handle()));
+        let playback = Arc::new(Factory::new(session));
         Ok(ProviderSession {
             profile,
             api: Arc::new(client),
@@ -73,6 +74,7 @@ impl SpotifyProvider {
             shape: Shape::Saved,
             authenticated: true,
             capabilities: Capabilities {
+                new_releases: true,
                 collection_radio: &[RadioSeed::Album, RadioSeed::Playlist, RadioSeed::Artist],
                 pins: true,
                 playlist_covers: true,
@@ -128,7 +130,7 @@ impl MusicProvider for SpotifyProvider {
         if !self.stored() {
             return None;
         }
-        Some(Arc::new(playback::OfflineFactory))
+        Some(playback::offline())
     }
 
     async fn restore(&self) -> Result<Option<ProviderSession>> {

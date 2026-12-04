@@ -1,5 +1,6 @@
 mod artist;
 mod catalog;
+mod contributors;
 mod control;
 mod cover;
 mod detail;
@@ -18,6 +19,7 @@ mod logging;
 mod lyrics;
 mod mosaic;
 mod network;
+mod on_air;
 mod outputs;
 mod overload;
 mod pins;
@@ -25,6 +27,8 @@ mod playback;
 mod potoken;
 mod profile;
 mod queue;
+mod radio_stations;
+mod releases;
 mod remote;
 mod requirements;
 mod scan;
@@ -47,6 +51,7 @@ mod wake;
 mod window_shape;
 
 pub use artist::{ArtistDetail, ArtistDetailEvent};
+pub use contributors::{Contributor, Contributors};
 pub use control::Control;
 pub use cover::Cover;
 pub use detail::{Collection, Detail, DetailEvent, Header, Reorder};
@@ -66,12 +71,13 @@ pub use library::{
 pub use links::{Links, Opened};
 pub use listening::{CODE_LENGTH as SESSION_CODE_LENGTH, Listening, Member as RoomMember, Room};
 pub use logging::log_file;
+pub use logic::live::ListenMode;
 pub use lyrics::{Lyrics, LyricsState};
 pub use music::connect::{Elsewhere, Repeat};
 pub use network::{Network, Reconnected};
 pub use outputs::Outputs;
 pub use overload::OutputLevel;
-pub use pins::{PinSort, Pins};
+pub use pins::{PinSort, Pins, station_pin};
 pub use playback::{
     Origin, Playback, PlaybackState, PositionTick, Sleep, Unreachable, VOLUME_STEP, Whence,
 };
@@ -80,12 +86,16 @@ pub use queue::{
     Queue, QueueKind, QueuePlacement, QueuePosition, QueueSections, QueueSlot, QueueView,
     RemoteQueuePick, Resume, Stub,
 };
+pub use radio_stations::{Keeper, Listed, RadioStations};
+pub use releases::{
+    NewRelease, ReleaseDay, ReleaseKind, Releases, ReleasesState, days as release_days,
+};
 pub use remote::{Remote, attach as attach_remote};
 pub use requirements::{Requirement, Requirements};
 pub use scan::Scan;
 pub use scrobble::{ScrobbleRow, ScrobbleState, Scrobbling};
 pub use search::{AlbumHit, ArtistHit, Hit, Kind, PlaylistHit, Search};
-pub use session::{Failure, ProviderInfo, Session, SessionEvent, SessionState};
+pub use session::{Failure, ProviderInfo, Session, SessionEvent, SessionState, Source};
 pub use settings::{
     AppSettings, ConnectName, DiscordName, FilterValue, FullscreenControlsAutohide, LYRICS_SOURCES,
     PageWidth, PlayerBarIsland, PlayerBarLayout, Reloaded, RomanizationScripts, SYSTEM_FONT,
@@ -94,7 +104,7 @@ pub use settings::{
 };
 pub use signal::{Change, Equalizing, FLOAT_BITS, Following, Signal, SignalPath};
 pub use soloist::{Soloist, SoloistProblem, SoloistState, SoloistStep, SoloistSwitched};
-pub use song::SongDetail;
+pub use song::{SongDetail, SongPageChanged};
 pub use sponsorblock::SponsorBlock;
 pub use tags::{TagState, Tags};
 pub use toast::{Outcome, Target, Toast, ToastAction, Toasts};
@@ -248,6 +258,10 @@ pub struct Sonora {
     /// that it keeps ticking.
     pub potoken: Entity<potoken::PoToken>,
     pub queue: Entity<Queue>,
+    /// The internet radio stations of the Radio page.
+    pub radio_stations: Entity<RadioStations>,
+    /// The new releases of the followed artists.
+    pub releases: Entity<Releases>,
     pub requirements: Entity<Requirements>,
     pub scan: Entity<Scan>,
     pub scrobbling: Entity<Scrobbling>,
@@ -279,6 +293,7 @@ pub fn init(
         let mut settings = AppSettings::load(database.clone());
         settings.watch_files(cx);
         settings.report_broken(cx);
+        settings.save_state_on_quit(cx);
         settings
     });
     let session =
@@ -348,6 +363,7 @@ pub fn init(
             cx,
         )
     });
+    let releases = cx.new(|cx| Releases::new(session.clone(), &library, io.clone(), cx));
     let scan = cx.new(|cx| Scan::new(session.clone(), cx));
     let scrobbling = cx.new(|cx| {
         Scrobbling::new(
@@ -384,6 +400,8 @@ pub fn init(
             cx,
         )
     });
+    let radio_stations =
+        cx.new(|cx| RadioStations::new(session.clone(), database.clone(), io.clone(), cx));
     let usage = cx.new(|cx| Usage::new(session.clone(), database, io.clone(), cx));
     let pins = cx.new(|cx| Pins::new(settings.clone(), library.clone(), session.clone(), cx));
     let potoken = potoken::attach(cx);
@@ -410,20 +428,14 @@ pub fn init(
             cx,
         )
     });
-    // Soloist lists itself as the local device. Sonora keeps following the other devices.
+    // Soloist is the account's device on this computer while it plays, so the app only observes
+    // the others then, and the track moves to whichever engine plays now.
     cx.subscribe(&soloist, {
         let playback = playback.clone();
         let devices = devices.clone();
         move |_, _: &SoloistSwitched, cx| {
-            let handoff = devices.read(cx).local_device_playback();
             devices.update(cx, |devices, cx| devices.apply(cx));
-            let handoff = handoff.filter(|_| !devices.read(cx).controls_local_device());
-            playback.update(cx, |playback, cx| {
-                playback.switch_engine(handoff.is_some(), cx)
-            });
-            if let Some(start) = handoff {
-                devices.update(cx, |devices, cx| devices.start(start, cx));
-            }
+            playback.update(cx, |playback, cx| playback.switch_engine(cx));
         }
     })
     .detach();
@@ -460,6 +472,8 @@ pub fn init(
         playback,
         potoken,
         queue,
+        radio_stations,
+        releases,
         requirements,
         scan,
         scrobbling,

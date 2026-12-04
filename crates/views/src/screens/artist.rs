@@ -24,7 +24,7 @@ use ui::{
 };
 
 use crate::chrome::tools;
-use crate::chrome::{Toolbar, Tooled};
+use crate::chrome::{Tool, Toolbar, Tooled};
 use crate::shared::about::{AboutArtist, about_modal};
 use crate::shared::album_grid::CardGrid;
 use crate::shared::cards::{self, ReleaseFilter};
@@ -179,7 +179,6 @@ impl ArtistView {
                 .capabilities()
                 .playcounts,
         );
-        let scroll = scrollbar.read(cx).scroll().clone();
         let table = cx.new(|cx| {
             let menu_scrollbar = cx.new(|_| Scrollbar::inset().watching(id));
             crate::shared::tracks::follow_downloads(cx);
@@ -207,7 +206,7 @@ impl ArtistView {
             delegate.set_layout(saved, cx);
             delegate.set_limit(Some(LISTED), cx);
             delegate.set_sorting(sorting.flatten(), cx);
-            TableState::new(delegate, cx).follow(scroll)
+            TableState::new(delegate, cx).follow(&scrollbar, cx)
         });
 
         cx.subscribe(&detail, |_, _, event, cx| {
@@ -527,6 +526,9 @@ impl ArtistView {
                 .child(picture(top).blur(blur))
         });
 
+        // The box meets the sheet's top corners, and the frame that rounds them only paints over
+        // the page, which a see-through window cannot hide. The box takes their curve itself.
+        let corners = crate::chrome::Chrome::sheet_corners(cx);
         Some(
             div()
                 .absolute()
@@ -535,6 +537,9 @@ impl ArtistView {
                 .right(-inset)
                 .h(height)
                 .overflow_hidden()
+                .rounded_tl(corners.top_left)
+                .rounded_tr(corners.top_right)
+                .clip_corners()
                 .fade_edges(Pixels::ZERO, below)
                 .map(|this| match wash {
                     Some(wash) => this.child(picture(Pixels::ZERO).blur(wash)),
@@ -562,17 +567,17 @@ impl ArtistView {
 
     fn favorite_button(&self, cx: &App) -> Option<Button> {
         let theme = *cx.theme();
+        let target = self.saved_artist(cx)?;
         // A provider with no followed artists has nothing for this to toggle.
         if !Sonora::global(cx)
             .session
             .read(cx)
-            .capabilities()
+            .capabilities_of(Shelf::of(&target.id))
             .follow_artists
         {
             return None;
         }
         let library = Sonora::global(cx).library.clone();
-        let target = self.saved_artist(cx)?;
         let saved = library.read(cx).saved_artist(&target.id);
 
         let heart = Button::new("artist-toggle-library")
@@ -946,7 +951,6 @@ impl ArtistView {
                         count: appears,
                         tile: card,
                         columns,
-                        tabs: None,
                     },
                     window,
                     cx,
@@ -1272,7 +1276,7 @@ impl Tooled for ArtistView {
         self.toolbar.clone()
     }
 
-    fn tools(&self, _cx: &App) -> Vec<AnyElement> {
+    fn tools(&self, _cx: &App) -> Vec<Tool> {
         let viewed = self.me.clone();
 
         vec![tools::views(&self.popovers, self.mode, move |mode, cx| {
@@ -1350,6 +1354,7 @@ impl Render for ArtistView {
             .artist()
             .is_some_and(|artist| artist.banner.is_some());
         let margin = crate::chrome::Chrome::margin(window, cx);
+        let sides = crate::chrome::Chrome::sides(Pixels::ZERO, window, cx);
         let rise = match banner_shown {
             true => ((self.width + (inset + margin) * 2.) / BANNER_BOX - inset - cover)
                 .max(cover * BANNER_RISE_LEAST)
@@ -1386,7 +1391,7 @@ impl Render for ArtistView {
             .child(
                 div()
                     .relative()
-                    .px(margin)
+                    .map(|this| sides.pad(this))
                     .pt(rise)
                     .children(banner)
                     .child(head)
@@ -1408,7 +1413,7 @@ impl Render for ArtistView {
             )
             .child(
                 div()
-                    .px(margin)
+                    .map(|this| sides.pad(this))
                     .child(tracks)
                     .children(grid)
                     .children(rails)

@@ -26,7 +26,6 @@ use music::{
     ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt,
 };
 
-use crate::playback::Factory;
 pub use client::AppleClient;
 pub use lyrics::AppleLyrics;
 
@@ -110,7 +109,7 @@ async fn session(mut client: AppleClient) -> Result<ProviderSession> {
     Ok(ProviderSession {
         profile,
         api: Arc::new(client.clone()),
-        playback: Arc::new(Factory::new(client)),
+        playback: playback::factory(client),
         // The library is what the listener added, and favorites are a separate set on top of
         // it. Songs and albums go into it apart from the star, and a favorited song still
         // lands in it through the account's Add Favorite Songs to Library setting, which is on
@@ -126,6 +125,7 @@ async fn session(mut client: AppleClient) -> Result<ProviderSession> {
         capabilities: Capabilities {
             radio: true,
             follow_artists: true,
+            new_releases: true,
             pins: true,
             keeps: true,
             downloads: true,

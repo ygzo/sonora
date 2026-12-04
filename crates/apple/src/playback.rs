@@ -1,14 +1,13 @@
 //! Apple Music playback through the native FairPlay audio path.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
 use async_trait::async_trait;
 use engine::{self, Fetch, Loudness};
 use music::vault::Shelf;
-use music::{
-    Encoding, MusicApi as _, PlaybackConfig, PlaybackEvents, PlaybackFactory, Player, Quality,
-};
+use music::{Ask, Encoding, MusicApi as _, PlaybackFactory, TrackId};
 use rodio::Source as _;
 use sound::decode::{self, Decoded};
 
@@ -33,36 +32,21 @@ enum Media {
     Upload(upload::Upload),
 }
 
-pub struct Factory {
-    client: AppleClient,
+/// Starts Apple Music playback with the native stream and downloaded track shelves.
+pub fn factory(client: AppleClient) -> Arc<dyn PlaybackFactory> {
+    engine::factory(move |config| Apple {
+        client: client.clone(),
+        shelf: config
+            .vault
+            .as_ref()
+            .map(|vault| vault.shelf("apple").within("clear-v1").plain()),
+        legacy: config.vault.as_ref().map(|vault| vault.shelf("apple")),
+    })
 }
 
-impl Factory {
-    pub fn new(client: AppleClient) -> Self {
-        Self { client }
-    }
-}
-
-impl PlaybackFactory for Factory {
-    fn start(&self, config: PlaybackConfig) -> (Box<dyn Player>, Box<dyn PlaybackEvents>) {
-        engine::start(
-            Apple {
-                client: self.client.clone(),
-                quality: config.quality,
-                shelf: config
-                    .vault
-                    .as_ref()
-                    .map(|vault| vault.shelf("apple").within("clear-v1").plain()),
-                legacy: config.vault.as_ref().map(|vault| vault.shelf("apple")),
-            },
-            config,
-        )
-    }
-}
-
+/// Fetches Apple Music catalog audio and library uploads for the shared engine.
 struct Apple {
     client: AppleClient,
-    quality: Quality,
     shelf: Option<Shelf>,
     legacy: Option<Shelf>,
 }
@@ -79,17 +63,17 @@ impl Fetch for Apple {
         self.shelf.as_ref()
     }
 
-    async fn load(&self, id: &str) -> Result<Loaded> {
+    async fn load(&self, track: &TrackId, ask: Ask) -> Result<Loaded> {
+        let id = track.require_provider()?;
         if AppleClient::is_mine(id) {
-            let media =
-                upload::prepare(&self.client, id, self.quality, self.shelf.as_ref()).await?;
+            let media = upload::prepare(&self.client, id, ask.quality, self.shelf.as_ref()).await?;
             return Ok(Loaded {
                 media: Media::Upload(media),
                 loudness: None,
             });
         }
         let prepared =
-            native::prepare_stream(self.client.http(), id, self.quality, self.shelf.as_ref());
+            native::prepare_stream(self.client.http(), id, ask.quality, self.shelf.as_ref());
         let details = self.client.playback_details(id);
         tokio::pin!(prepared, details);
         let (media, loudness) = tokio::select! {
@@ -126,12 +110,13 @@ impl Fetch for Apple {
         }
     }
 
-    async fn label(&self, id: &str) -> Option<String> {
-        let track = self.client.track(id).await.ok()?;
+    async fn label(&self, track: &TrackId) -> Option<String> {
+        let track = self.client.track(track.provider()?).await.ok()?;
         Some(format!("{} - {}", track.artists, track.name))
     }
 
-    async fn migrate_download(&self, id: &str) -> Result<()> {
+    async fn migrate_download(&self, track: &TrackId) -> Result<()> {
+        let id = track.require_provider()?;
         let (Some(old), Some(new)) = (&self.legacy, &self.shelf) else {
             return Ok(());
         };
@@ -142,7 +127,7 @@ impl Fetch for Apple {
             old.discard(id);
             return Ok(());
         }
-        let label = self.label(id).await;
+        let label = self.label(track).await;
         match AppleClient::is_mine(id) {
             true => upload::migrate_download(old, new, id, label).await,
             false => native::migrate_download(old, new, id, label).await,
@@ -173,7 +158,8 @@ impl Fetch for Apple {
         true
     }
 
-    fn open(&self, id: &str, loaded: &Loaded, at: Duration) -> Option<Decoded> {
+    fn open(&self, track: &TrackId, loaded: &Loaded, at: Duration) -> Option<Decoded> {
+        let id = track.provider()?;
         let media = match &loaded.media {
             Media::Upload(media) => {
                 let mut builder = rodio::Decoder::builder()

@@ -58,6 +58,9 @@ const PAGE: usize = 100;
 /// time it was made.
 const CLOCK_SKEW: i64 = 120;
 
+/// How many followed artists one feed read asks about at once. The feed reads two batches at a
+/// time, so Apple sees four artists and at most eight page requests in flight.
+const RELEASES_AT_ONCE: usize = 2;
 /// How many search hits to ask for. Apple refuses a search page larger than this outright.
 const HITS: usize = 25;
 
@@ -107,6 +110,20 @@ const CONNECT: Duration = Duration::from_secs(8);
 /// names them in one string with no id, and a card cannot link to an artist without one. Only
 /// the typed form reaches albums inside a view or under a library row.
 pub(crate) const ALBUM_ARTISTS: (&str, &str) = ("include[albums]", "artists");
+
+/// Asks for a playlist's `trackCount`, which Apple leaves out of a playlist unless extended.
+const TRACK_COUNT: (&str, &str) = ("extend", "trackCount");
+
+/// The kinds of thing the web player asks its Listen Now page for. Asked without them, Apple
+/// answers with a shorter page that leaves out shelves such as Replay.
+const LISTEN_NOW_TYPES: &str = "activities,albums,apple-curators,artists,concerts,curators,\
+     editorial-items,library-albums,library-playlists,music-movies,music-videos,playlists,\
+     social-profiles,social-upsells,songs,stations,tv-episodes,tv-shows,uploaded-audios,\
+     uploaded-videos";
+
+/// The shelf designs the web player says it can draw on its Listen Now page.
+const LISTEN_NOW_SHELVES: &str = "MusicCircleCoverShelf,MusicConcertsEmptyShelf,MusicCoverGrid,\
+     MusicCoverShelf,MusicNotesHeroShelf,MusicSocialCardShelf,MusicSuperHeroShelf";
 
 /// The listener's pins with everything a sidebar row shows, as the web player asks for them.
 /// The resources come back as one map rather than inline, and a library artist's artwork only
@@ -566,7 +583,10 @@ impl AppleClient {
     /// recent plays came from, read the way the web player's own shelf reads them.
     async fn recent_items(&self) -> Result<Vec<GenreItem>> {
         let body = self
-            .get("/me/recent/played", &[("limit", "10"), ALBUM_ARTISTS])
+            .get(
+                "/me/recent/played",
+                &[("limit", "10"), ALBUM_ARTISTS, TRACK_COUNT],
+            )
             .await?;
         let answered: wire::Answer = wire::answer(&body);
         Ok(answered
@@ -589,7 +609,12 @@ impl AppleClient {
         let body = self
             .get(
                 "/me/library/recently-added",
-                &[("limit", "10"), ("include", "catalog"), ALBUM_ARTISTS],
+                &[
+                    ("limit", "10"),
+                    ("include", "catalog"),
+                    ALBUM_ARTISTS,
+                    TRACK_COUNT,
+                ],
             )
             .await?;
         let answered: wire::Answer = wire::answer(&body);
@@ -831,14 +856,16 @@ impl AppleClient {
     /// Keeps the library resources of one kind the listener has favorited, out of `items`
     /// paired with their library ids.
     ///
-    /// Apple keeps a favorite as a personal rating of 1 on the library resource and never
-    /// inlines it into a listing, so it is a second request over the listing's ids, asked
-    /// `batch` at a time: `/me/library?ids[library-albums]=…&fields[library-albums]=personalRating`,
-    /// which is how the web player draws its stars. Only the rated resources come back. At most
-    /// [`FAN`] batches are in flight at once, so a huge library does not fire them all together.
+    /// Ask for favorite status over the listing's ids, `batch` at a time. Apple can report
+    /// `inFavorites` for artists and reports a personal rating of 1 on older responses. At
+    /// most [`FAN`] batches are in flight at once.
     async fn rated<T>(&self, kind: &str, batch: usize, items: Vec<(String, T)>) -> Result<Vec<T>> {
         let key = format!("ids[library-{kind}]");
         let field = format!("fields[library-{kind}]");
+        let fields = match kind {
+            "artists" => "inFavorites,personalRating",
+            _ => "personalRating",
+        };
         let batches: Vec<String> = items
             .chunks(batch)
             .map(|batch| {
@@ -852,7 +879,7 @@ impl AppleClient {
         let (key, field) = (key.as_str(), field.as_str());
         let answers: Vec<String> = stream::iter(batches)
             .map(|ids| async move {
-                let query = [(key, ids.as_str()), (field, "personalRating")];
+                let query = [(key, ids.as_str()), (field, fields)];
                 self.get("/me/library", &query).await
             })
             .buffer_unordered(FAN)
@@ -866,10 +893,12 @@ impl AppleClient {
                     .data
                     .iter()
                     .filter(|row| {
-                        row.attributes
-                            .as_ref()
-                            .and_then(|attributes| attributes.personal_rating.as_i64())
-                            == Some(1)
+                        row.attributes.as_ref().is_some_and(|attributes| {
+                            attributes
+                                .in_favorites
+                                .as_bool()
+                                .unwrap_or_else(|| attributes.personal_rating.as_i64() == Some(1))
+                        })
                     })
                     .filter_map(library_id),
             );
@@ -916,7 +945,7 @@ impl AppleClient {
     /// The catalog id behind a library song or album, so a library copy can be added back
     /// after it was removed. `None` when Apple no longer knows the copy or matches it to
     /// nothing in the catalog.
-    async fn catalog_copy(&self, kind: &str, id: &str) -> Result<Option<String>> {
+    pub(crate) async fn catalog_copy(&self, kind: &str, id: &str) -> Result<Option<String>> {
         let path = format!("/me/library/{kind}/{}", escape::component(id));
         let query = match kind {
             "albums" => LINKED_QUERY,
@@ -1228,6 +1257,7 @@ impl AppleClient {
             ("limit", limit),
             ("include[songs]", "artists,albums"),
             ALBUM_ARTISTS,
+            TRACK_COUNT,
         ];
         if let Some(genre) = genre {
             query.push(("genre", genre));
@@ -1246,7 +1276,7 @@ impl AppleClient {
                 .flat_map(wire::Relation::rows)
                 .filter_map(|row| match kind {
                     "playlists" => wire::playlist(row).map(GenreItem::Playlist),
-                    "songs" => wire::song(row, &self.root_genre).map(GenreItem::Track),
+                    "songs" => wire::song(row, &self.root_genre).map(GenreItem::track),
                     _ => wire::album(row).map(GenreItem::Album),
                 })
                 .collect();
@@ -1328,40 +1358,42 @@ impl AppleClient {
         Ok(artist)
     }
 
-    /// The library-only releases of an artist that the listener uploaded or synced, matched
-    /// either by catalog artist id or artist name.
-    pub(crate) async fn artist_library_albums(
-        &self,
-        artist_id: &str,
-        artist_name: &str,
-    ) -> Vec<Album> {
-        let albums = match self
+    /// Every library-only release the listener uploaded or synced, from a walk of the whole
+    /// album library. A walk that fails yields none, since these only add to a page.
+    pub(crate) async fn uploaded_albums(&self) -> Vec<Album> {
+        match self
             .walk(ALBUMS, PAGE, ALBUMS_QUERY, wire::library_album)
             .await
         {
-            Ok(albums) => albums,
+            Ok(albums) => albums
+                .into_iter()
+                .filter(|album| Self::is_mine(&album.id))
+                .collect(),
             Err(error) => {
-                log::warn!("apple: cannot walk library albums for {artist_id}: {error}");
-                return Vec::new();
+                log::warn!("apple: cannot walk library albums: {error:#}");
+                Vec::new()
             }
-        };
-        albums
-            .into_iter()
-            .filter(|album| {
-                Self::is_mine(&album.id)
-                    && (album
-                        .artist_refs
-                        .iter()
-                        .any(|artist| artist.id.as_deref() == Some(artist_id))
-                        || album.artists.eq_ignore_ascii_case(artist_name))
-            })
-            .collect()
+        }
     }
 
     /// Reads recommendation shelves, falling back to the storefront charts when empty.
     async fn home_shelves(&self) -> Result<(Vec<GenreSection>, Vec<GenreItem>)> {
+        // Apple refuses the Listen Now page without the computer's UTC offset, as `+01:00`.
+        let timezone = jiff::ZonedDateTime::now().strftime("%:z").to_string();
         let body = self
-            .get("/me/recommendations", &[("limit", "12"), ALBUM_ARTISTS])
+            .get(
+                "/me/recommendations",
+                &[
+                    ("name", "listen-now"),
+                    ("platform", "web"),
+                    ("timezone", &timezone),
+                    ("types", LISTEN_NOW_TYPES),
+                    ("with", "friendsMix,library,social"),
+                    ("displayFilter[kind]", LISTEN_NOW_SHELVES),
+                    ALBUM_ARTISTS,
+                    TRACK_COUNT,
+                ],
+            )
             .await?;
         let answered: wire::Answer = wire::answer(&body);
         let mut sections = Vec::new();
@@ -1373,6 +1405,12 @@ impl AppleClient {
                 .and_then(|attributes| attributes.title.string_for_display.as_str())
                 .unwrap_or("For you")
                 .to_owned();
+            log_left_out(&title, group.relationships.contents.rows(), |kind| {
+                matches!(
+                    kind,
+                    "playlists" | "library-playlists" | "albums" | "library-albums" | "artists"
+                )
+            });
             let items: Vec<GenreItem> = group
                 .relationships
                 .contents
@@ -1380,7 +1418,12 @@ impl AppleClient {
                 .iter()
                 .filter_map(|row| match row.kind.as_str() {
                     Some("playlists") => wire::playlist(row).map(GenreItem::Playlist),
+                    Some("library-playlists") => {
+                        wire::library_playlist(row, OWNER).map(GenreItem::Playlist)
+                    }
                     Some("albums") => wire::album(row).map(GenreItem::Album),
+                    Some("library-albums") => wire::library_album(row).map(GenreItem::Album),
+                    Some("artists") => wire::saved_artist(row).map(GenreItem::Artist),
                     _ => None,
                 })
                 .collect();
@@ -1570,7 +1613,12 @@ impl MusicApi for AppleClient {
         let body = self
             .get(
                 &self.catalog("/search"),
-                &[("term", query), ("types", "playlists"), ("limit", &limit)],
+                &[
+                    ("term", query),
+                    ("types", "playlists"),
+                    ("limit", &limit),
+                    TRACK_COUNT,
+                ],
             )
             .await?;
         let answered: wire::Answer<wire::Search> = wire::answer(&body);
@@ -1596,6 +1644,7 @@ impl MusicApi for AppleClient {
                     ("limit", &limit),
                     ("include[songs]", "artists,albums"),
                     ALBUM_ARTISTS,
+                    TRACK_COUNT,
                 ],
             )
             .await;
@@ -1842,7 +1891,7 @@ impl MusicApi for AppleClient {
     }
 
     async fn playlists(&self) -> Result<Vec<Playlist>> {
-        self.walk("/me/library/playlists", PAGE, &[], |row| {
+        self.walk("/me/library/playlists", PAGE, &[TRACK_COUNT], |row| {
             wire::library_playlist(row, OWNER)
         })
         .await
@@ -2042,6 +2091,22 @@ impl MusicApi for AppleClient {
         recommend::artist_catalogue(self, artist_id).await
     }
 
+    async fn releases_since(
+        &self,
+        artist_ids: &[String],
+        since: jiff::civil::Date,
+        appearances: bool,
+    ) -> Result<Vec<Result<(ArtistCatalogue, bool)>>> {
+        let reads: Vec<_> = artist_ids
+            .iter()
+            .map(|id| recommend::artist_releases(self, id, since, appearances))
+            .collect();
+        Ok(stream::iter(reads)
+            .buffered(RELEASES_AT_ONCE)
+            .collect()
+            .await)
+    }
+
     async fn artist_tracks(&self, artist_id: &str) -> Result<Vec<Track>> {
         recommend::artist_tracks(self, artist_id).await
     }
@@ -2103,7 +2168,7 @@ impl MusicApi for AppleClient {
             false => self.catalog(&format!("/playlists/{}", escape::component(playlist_id))),
         };
         let playlist = {
-            let body = self.get(&path, &[]).await?;
+            let body = self.get(&path, &[TRACK_COUNT]).await?;
             let answered: wire::Answer = wire::answer(&body);
             let found = answered
                 .data
@@ -2120,7 +2185,7 @@ impl MusicApi for AppleClient {
         // way, so the count does not climb a page at a time.
         Ok(PlaylistDetail {
             playlist: Playlist {
-                track_count: total.unwrap_or(tracks.len() as u32),
+                track_count: total.unwrap_or_else(|| playlist.track_count.max(tracks.len() as u32)),
                 ..playlist
             },
             tracks,
@@ -2452,7 +2517,7 @@ impl MusicApi for AppleClient {
         }
         // A station is free to come back to a song, and the seed is already playing.
         let mut seen = HashSet::new();
-        tracks.retain(|track| match track.id.as_deref() {
+        tracks.retain(|track| match track.provider_id() {
             Some(id) => id != track_id && seen.insert(id.to_owned()),
             None => false,
         });
@@ -2526,7 +2591,7 @@ fn recent_mix(containers: Vec<GenreItem>, songs: Vec<Track>) -> Vec<GenreItem> {
             GenreItem::Album(album) if played(&album.id) == 1 => songs
                 .iter()
                 .find(|song| song.album_id.as_deref() == Some(album.id.as_str()))
-                .map(|song| GenreItem::Track(song.clone()))
+                .map(|song| GenreItem::track(song.clone()))
                 .unwrap_or(item),
             _ => item,
         })
@@ -2549,7 +2614,7 @@ fn recent_mix(containers: Vec<GenreItem>, songs: Vec<Track>) -> Vec<GenreItem> {
                     .is_none_or(|album| !covered.contains(album))
             })
             .filter(|song| song.id.clone().is_some_and(|id| seen.insert(id)))
-            .map(GenreItem::Track),
+            .map(GenreItem::track),
     );
     mixed
 }
@@ -2577,6 +2642,33 @@ fn is_recents(group: &Resource) -> bool {
         .as_ref()
         .and_then(|attributes| attributes.kind.as_str())
         == Some("recently-played")
+}
+
+/// Logs what a shelf of the home page holds that the page does not show: each row whose kind
+/// `shown` turns down, by kind, id and name.
+fn log_left_out(title: &str, rows: &[Resource], shown: impl Fn(&str) -> bool) {
+    if !log::log_enabled!(log::Level::Debug) {
+        return;
+    }
+    let left_out: Vec<String> = rows
+        .iter()
+        .filter(|row| !row.kind.as_str().is_some_and(&shown))
+        .map(|row| {
+            let name = row
+                .attributes
+                .as_ref()
+                .and_then(|attributes| attributes.name.as_str())
+                .unwrap_or("unnamed");
+            format!(
+                "{} {} ({name})",
+                row.kind.as_str().unwrap_or("untyped"),
+                row.id.as_str().unwrap_or("no id")
+            )
+        })
+        .collect();
+    if !left_out.is_empty() {
+        log::debug!("apple: home shelf {title:?} leaves out {left_out:?}");
+    }
 }
 
 #[cfg(test)]

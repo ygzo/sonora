@@ -14,8 +14,8 @@ use engine::Loudness;
 use music::cover::{self, CoverLimits};
 use music::{
     AccountChoice, Album, AlbumCatalogue, AlbumDetail, Artist, ArtistProfile, ArtistRef, Encoding,
-    Genre, GenreDetail, GenreItem, GenreSection, HomeFeed, MediaKind, MusicApi, Offer, Playlist,
-    PlaylistDetail, Quality, RadioSeed, SUGGESTIONS, SavedArtist, Track, UserProfile,
+    Genre, GenreDetail, GenreItem, GenreSection, HomeFeed, MediaKind, MusicApi, Offer, Page, Pages,
+    Playlist, PlaylistDetail, Quality, RadioSeed, SUGGESTIONS, SavedArtist, Track, UserProfile,
     distinct_covers, escape,
 };
 use serde_json::{Value, json};
@@ -145,8 +145,9 @@ const PACE: Duration = Duration::from_millis(110);
 const RETRIES: u32 = 3;
 const BACKOFF: Duration = Duration::from_secs(1);
 
-/// How long an album waits for the gateway's disc numbers before it opens without them.
-const NUMBERING_WAIT: Duration = Duration::from_secs(5);
+/// How long an album waits for its full tracklist before it opens with the tracks the album
+/// answer embeds.
+const TRACKLIST_WAIT: Duration = Duration::from_secs(10);
 
 /// The public api's error codes for a call that goes through once asked again later.
 const QUOTA_ERROR: u64 = 4;
@@ -757,11 +758,51 @@ impl DeezerClient {
             .unwrap_or_default())
     }
 
+    /// One page of the user's favorite songs from `start`, newest first, and how many rows the
+    /// gateway listed on it, which is where the next page starts even when a row was unreadable.
+    async fn favorite_songs(&self, user_id: &str, start: usize) -> Result<(Page<Track>, usize)> {
+        let results = self
+            .gw(
+                "favorite_song.getList",
+                json!({ "user_id": user_id, "start": start, "nb": LIBRARY_PAGE }),
+            )
+            .await
+            .context("cannot load the favorite tracks")?;
+        let listed = results["data"].as_array().map_or(0, Vec::len);
+        let page = Page {
+            total: wire::number(&results, &["total"]).map(|total| total as usize),
+            items: wire::track_list(&results),
+        };
+        Ok((page, listed))
+    }
+
     async fn favorite(&self, method: &str, key: &str, id: &str) -> Result<()> {
         self.gw(method, json!({ key: id }))
             .await
             .with_context(|| format!("deezer {method} refused the change"))?;
         Ok(())
+    }
+
+    /// Every track of an album in its order, with the disc and place of each. The album answer
+    /// itself embeds only the first 25 tracks and leaves both numbers out, so the list is read
+    /// page by page from the album's own tracklist.
+    async fn album_songs(&self, album_id: &str) -> Result<Vec<Track>> {
+        let mut tracks = Vec::new();
+        let mut offset = 0;
+        loop {
+            let path = format!(
+                "/album/{}/tracks?index={offset}&limit={RELEASE_SONGS}",
+                escape::component(album_id)
+            );
+            let page = self.public(&path).await?;
+            let listed = page["data"].as_array().map_or(0, Vec::len);
+            let total = wire::number(&page, &["total"]).unwrap_or(0) as usize;
+            tracks.extend(wire::track_list(&page));
+            offset += listed;
+            if listed == 0 || offset >= total {
+                return Ok(tracks);
+            }
+        }
     }
 
     /// Up to `SUGGESTIONS` of the artist's own albums without the album the page is already
@@ -1270,15 +1311,36 @@ impl MusicApi for DeezerClient {
     }
 
     async fn saved_tracks(&self) -> Result<Vec<Track>> {
-        let user_id = self.user_id().await;
-        let results = self
-            .gw(
-                "favorite_song.getList",
-                json!({ "user_id": user_id, "start": 0, "nb": LIBRARY_PAGE }),
-            )
-            .await
-            .context("cannot load the favorite tracks")?;
-        Ok(wire::track_list(&results))
+        let mut pages = self.saved_tracks_paged().await?;
+        let mut tracks = Vec::new();
+        while let Some(page) = pages.recv().await {
+            tracks.extend(page?.items);
+        }
+        Ok(tracks)
+    }
+
+    async fn saved_tracks_paged(&self) -> Result<Pages<Track>> {
+        let (sink, pages) = tokio::sync::mpsc::channel(1);
+        let client = self.clone();
+        tokio::spawn(async move {
+            let user_id = client.user_id().await;
+            let mut start = 0;
+            loop {
+                let (page, listed) = match client.favorite_songs(&user_id, start).await {
+                    Ok(answer) => answer,
+                    Err(error) => {
+                        sink.send(Err(error)).await.ok();
+                        return;
+                    }
+                };
+                start += listed;
+                let last = listed == 0 || page.total.is_none_or(|total| start >= total);
+                if sink.send(Ok(page)).await.is_err() || last {
+                    return;
+                }
+            }
+        });
+        Ok(pages)
     }
 
     async fn set_track_saved(&self, track_id: &str, saved: bool) -> Result<()> {
@@ -1433,32 +1495,30 @@ impl MusicApi for DeezerClient {
 
     async fn album(&self, album_id: &str) -> Result<AlbumDetail> {
         let path = format!("/album/{}", escape::component(album_id));
-        let (detail, listing) = tokio::join!(
+        let (detail, songs) = tokio::join!(
             self.public(&path),
-            tokio::time::timeout(
-                NUMBERING_WAIT,
-                self.gw(
-                    "song.getListByAlbum",
-                    json!({ "ALB_ID": album_id, "NB": RELEASE_SONGS }),
-                ),
-            ),
+            tokio::time::timeout(TRACKLIST_WAIT, self.album_songs(album_id)),
         );
         let detail = detail.with_context(|| format!("cannot load the album {album_id}"))?;
-        let mut tracks = detail
-            .get("tracks")
-            .map(wire::track_list)
-            .unwrap_or_default();
-        match listing {
-            Ok(Ok(listing)) => wire::number_tracks(&mut tracks, &listing),
-            Ok(Err(error)) => {
-                log::warn!("deezer: cannot read the disc numbers of album {album_id}: {error:#}")
-            }
-            Err(_) => {
-                log::warn!("deezer: the disc numbers of album {album_id} took too long")
-            }
-        }
         let album =
             wire::album(&detail).with_context(|| format!("cannot read the album {album_id}"))?;
+        let mut tracks = match songs {
+            Ok(Ok(songs)) => songs,
+            Ok(Err(error)) => {
+                log::warn!("deezer: cannot read the tracklist of album {album_id}: {error:#}");
+                Vec::new()
+            }
+            Err(_) => {
+                log::warn!("deezer: the tracklist of album {album_id} took too long");
+                Vec::new()
+            }
+        };
+        if tracks.is_empty() {
+            tracks = detail
+                .get("tracks")
+                .map(wire::track_list)
+                .unwrap_or_default();
+        }
         let genres: Vec<_> = detail["genres"]["data"]
             .as_array()
             .into_iter()
@@ -1467,6 +1527,7 @@ impl MusicApi for DeezerClient {
             .collect();
         album.date_tracks(&mut tracks);
         for track in &mut tracks {
+            wire::shelve(track, &album);
             if track.genres.is_empty() {
                 track.genres.clone_from(&genres);
             }

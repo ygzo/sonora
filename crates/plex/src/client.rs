@@ -10,7 +10,7 @@ use music::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, ArtistRef, Genre,
     GenreDetail, GenreItem, GenreSection, HomeFeed, MediaKind, MusicApi, Page, Pages, Playlist,
     PlaylistDetail, RadioSeed, ReleaseType, Report, SUGGESTIONS, SavedArtist, SignInFailure,
-    SignInProblem, Track, UserProfile, distinct_covers, escape,
+    SignInProblem, Track, TrackId, UserProfile, distinct_covers, escape,
 };
 use reqwest::Method;
 use reqwest::header::{ACCEPT, HeaderMap, HeaderValue};
@@ -57,6 +57,8 @@ pub struct Details {
     pub loudness: Option<Loudness>,
     /// Where the file is served from, on the server.
     pub part: Option<String>,
+    /// The artist and title, which a plain download's file is named after.
+    pub label: Option<String>,
 }
 
 #[derive(Clone)]
@@ -380,7 +382,7 @@ impl PlexClient {
             300,
         );
         Track {
-            id: Some(item.rating_key),
+            id: Some(TrackId::Provider(item.rating_key)),
             name: item.title,
             playable: true,
             artists,
@@ -910,7 +912,7 @@ impl MusicApi for PlexClient {
     /// the server's dashboard. Plex counts the listen itself through `played`.
     async fn report(&self, track_id: &str, report: Report, position: Duration) -> Result<()> {
         let state = match report {
-            Report::Playing => "playing",
+            Report::Playing | Report::Progress => "playing",
             Report::Paused => "paused",
             Report::Stopped => "stopped",
         };
@@ -979,7 +981,7 @@ impl MusicApi for PlexClient {
             .context("cannot start the playlist")?
             .into_iter()
             .next()
-            .and_then(|track| track.id)
+            .and_then(|track| track.provider_id().map(str::to_owned))
             .context("the library has no song to start a playlist with")?;
         let uri = self.uri_of(&[seed.as_str()]);
         let created: Envelope = self
@@ -1347,7 +1349,7 @@ impl MusicApi for PlexClient {
             .into_iter()
             .filter(|item| item.last_viewed_at.is_some())
             .take(10)
-            .map(|item| GenreItem::Track(self.track(item)))
+            .map(|item| GenreItem::track(self.track(item)))
             .collect();
         let played = self
             .ordered(ALBUMS, "lastViewedAt:desc", HOME_ALBUMS)
@@ -1436,19 +1438,30 @@ impl MusicApi for PlexClient {
     }
 }
 
-/// The length, loudness and file of a track, from what the server says about it.
+/// The length, loudness, file and label of a track, from what the server says about it.
 fn details_of(item: &Item) -> Details {
     let part = item.media.iter().flat_map(|media| &media.part).next();
     let audio = part
         .into_iter()
         .flat_map(|part| &part.stream)
         .find(|stream| stream.stream_type == Some(AUDIO_STREAM));
+    let artist = item
+        .original_title
+        .as_deref()
+        .or(item.grandparent_title.as_deref())
+        .map(str::trim)
+        .filter(|artist| !artist.is_empty());
+    let label = match artist {
+        Some(artist) => format!("{artist} - {}", item.title.trim()),
+        None => item.title.trim().to_owned(),
+    };
     Details {
         duration: item.duration.map(Duration::from_millis),
         loudness: audio.and_then(loudness_of),
         part: part
             .map(|part| part.key.clone())
             .filter(|key| !key.is_empty()),
+        label: Some(label),
     }
 }
 

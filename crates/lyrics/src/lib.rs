@@ -19,9 +19,10 @@ use music::{Lyrics, LyricsHit, LyricsLine, LyricsQuery, LyricsWord};
 /// The provider that reads a local file's own tags.
 pub const LOCAL: &str = "Local";
 
-/// Plain unsynced lyrics, with a romanization for each line whose script has one.
+/// Plain unsynced lyrics, with a romanization for each line whose script has one. An LRC header
+/// left in the text is dropped.
 pub fn plain(text: impl Into<String>) -> Lyrics {
-    let text = text.into();
+    let text = lrc::untagged(&text.into());
     let romanized = romanize::plain(&text);
     Lyrics::Plain { text, romanized }
 }
@@ -39,6 +40,9 @@ const TRUSTED: u32 = 25;
 /// The grade of a full synced sheet, and of one timed word by word when those rank apart.
 const SYNCED_GRADE: u8 = 2;
 const WORDED_GRADE: u8 = 3;
+/// The selectors that ask for text or emoji presentation of a symbol, so `♥` and `♥️` compare
+/// equal.
+const VARIATION_SELECTORS: [char; 2] = ['\u{fe0e}', '\u{fe0f}'];
 
 /// The service a source's sheets come through, which has to be named with a link back wherever
 /// they are shown.
@@ -48,7 +52,8 @@ pub struct LyricsCredit {
     pub url: &'static str,
 }
 
-/// The source lrc.red's Apple Music sheets are listed under.
+/// The key lrc.red is stored under in the lyrics source settings, kept from when it was named
+/// after the Apple Music sheets it serves.
 pub const LRC_RED: &str = "Apple Music";
 /// lrc.red's terms ask every app that shows its sheets to credit it with a link back.
 const LRC_RED_CREDIT: LyricsCredit = LyricsCredit {
@@ -338,10 +343,14 @@ fn artist_names(artists: &str) -> impl Iterator<Item = &str> {
         .filter(|artist| !artist.is_empty())
 }
 
+/// A title or name folded for comparison: the lowercase letters and digits outside brackets and
+/// before any ` - ` suffix. A name with no letter or digit, such as `☆♥`, keeps its other visible
+/// characters instead, so it still matches itself.
 pub(crate) fn undecorated(text: &str) -> String {
     let text = text.split(" - ").next().unwrap_or(text);
     let mut depth = 0usize;
-    text.chars()
+    let bare: Vec<char> = text
+        .chars()
         .filter(|letter| match letter {
             '(' | '[' => {
                 depth += 1;
@@ -353,8 +362,17 @@ pub(crate) fn undecorated(text: &str) -> String {
             }
             _ => depth == 0,
         })
+        .collect();
+    let letters: String = bare
+        .iter()
         .filter(|letter| letter.is_alphanumeric())
-        .flat_map(char::to_lowercase)
+        .flat_map(|letter| letter.to_lowercase())
+        .collect();
+    if !letters.is_empty() {
+        return letters;
+    }
+    bare.into_iter()
+        .filter(|symbol| !symbol.is_whitespace() && !VARIATION_SELECTORS.contains(symbol))
         .collect()
 }
 
@@ -511,6 +529,25 @@ mod tests {
         assert!(!low_quality(&Lyrics::Synced {
             lines: lines.into()
         }));
+    }
+
+    #[test]
+    fn a_title_of_symbols_alone_matches_itself() {
+        let query = LyricsQuery {
+            title: "☆♥".to_owned(),
+            ..query()
+        };
+
+        let ranked = rank(
+            &query,
+            vec![
+                hit("😂", "Spiritbox", 263, true),
+                hit("☆ ♥\u{fe0f}", "Spiritbox", 263, false),
+            ],
+        );
+
+        assert_eq!(ranked.len(), 1);
+        assert_eq!(ranked[0].title, "☆ ♥\u{fe0f}");
     }
 
     #[test]

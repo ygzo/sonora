@@ -1780,7 +1780,7 @@ fn genre_sections(
                 wire::track_list(&page)
                     .into_iter()
                     .filter(|track| track.playable)
-                    .map(GenreItem::Track)
+                    .map(GenreItem::track)
                     .collect::<Vec<_>>()
             }),
         ),
@@ -1805,7 +1805,7 @@ fn home_card(kind: &str, data: &Value, user_id: &str) -> Option<GenreItem> {
         "ALBUM" => wire::album(data).map(GenreItem::Album),
         "PLAYLIST" => wire::playlist(data, user_id).map(GenreItem::Playlist),
         "MIX" => wire::mix(data).map(GenreItem::Playlist),
-        "TRACK" => wire::track(data).map(GenreItem::Track),
+        "TRACK" => wire::track(data).map(GenreItem::track),
         "ARTIST" => wire::artist(data).map(GenreItem::Artist),
         _ => None,
     }

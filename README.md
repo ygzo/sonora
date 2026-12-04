@@ -31,15 +31,15 @@ Stream from your favorite services and play local files — all in one **native*
     <table>
       <tr>
         <td colspan="2">
-          <img width="1556" height="967" alt="image" src="https://github.com/user-attachments/assets/c797cb19-9631-45b0-91b6-695f28f4143d" />
+          <img width="1660" height="1030" alt="Fullscreen lyrics of The Emptiness Machine" src="./.github/screenshots/now-playing.png" />
         </td>
       </tr>
       <tr>
         <td width="50%">
-          <img width="1555" height="966" alt="image" src="https://github.com/user-attachments/assets/b556bcd0-2823-485f-83f3-41e1099fdc45" />
+          <img width="1660" height="1030" alt="The Eternal Blue album with the queue open" src="./.github/screenshots/album.png" />
         </td>
         <td width="50%">
-          <img width="1555" height="966" alt="image" src="https://github.com/user-attachments/assets/f27400ab-9264-4d82-9a70-e0a60e0c3a5f" />
+          <img width="1660" height="1030" alt="The Kinokoteikoku artist page with romanized lyrics" src="./.github/screenshots/artist.png" />
         </td>
       </tr>
     </table>
@@ -67,12 +67,6 @@ Install with [Brew](https://brew.sh/):
 
 ```sh
 brew install --cask nolight132/tap/sonora
-```
-
-After installing (thanks Apple):
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Sonora.app
 ```
 
 Or install the [disk image](https://github.com/sonorahq/sonora/releases/latest), which updates itself.
@@ -203,24 +197,26 @@ Discord is the primary one, but we do have a Matrix bridge.
 
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1416/1416 | 100% |
-| Deutsch (`de`) | 1017/1416 | 72% |
-| Español (`es`) | 1015/1416 | 72% |
-| Français (`fr`) | 1017/1416 | 72% |
-| Italiano (`it`) | 1406/1416 | 99% |
-| Bahasa Indonesia (`id`) | 1318/1416 | 93% |
-| 日本語 (`ja`) | 1015/1416 | 72% |
-| 한국어 (`ko`) | 1406/1416 | 99% |
-| Русский (`ru`) | 1139/1416 | 80% |
-| Українська (`uk`) | 1018/1416 | 72% |
-| Polski (`pl`) | 1018/1416 | 72% |
-| Čeština (`cs`) | 1015/1416 | 72% |
-| Português (Brasil) (`pt-BR`) | 1328/1416 | 94% |
-| Português (Portugal) (`pt-PT`) | 1015/1416 | 72% |
-| 简体中文 (`zh-CN`) | 1015/1416 | 72% |
-| Türkçe (`tr`) | 1324/1416 | 94% |
-| Shqip (`sq`) | 1015/1416 | 72% |
-| Tiếng Việt (`vi`) | 1236/1416 | 87% |
+| English (`en-US`) | 1505/1505 | 100% |
+| Deutsch (`de`) | 1426/1505 | 95% |
+| Español (`es`) | 1453/1505 | 97% |
+| Català (`ca`) | 1453/1505 | 97% |
+| Français (`fr`) | 1426/1505 | 95% |
+| Italiano (`it`) | 1426/1505 | 95% |
+| Bahasa Indonesia (`id`) | 1480/1505 | 98% |
+| 日本語 (`ja`) | 1426/1505 | 95% |
+| 한국어 (`ko`) | 1505/1505 | 100% |
+| Русский (`ru`) | 1428/1505 | 95% |
+| Українська (`uk`) | 1426/1505 | 95% |
+| Polski (`pl`) | 1426/1505 | 95% |
+| Čeština (`cs`) | 1501/1505 | 100% |
+| Português (Brasil) (`pt-BR`) | 1426/1505 | 95% |
+| Português (Portugal) (`pt-PT`) | 1426/1505 | 95% |
+| 简体中文 (`zh-CN`) | 1426/1505 | 95% |
+| Türkçe (`tr`) | 1426/1505 | 95% |
+| Shqip (`sq`) | 1426/1505 | 95% |
+| Tiếng Việt (`vi`) | 1426/1505 | 95% |
+| فارسی (`fa`) | 1434/1505 | 95% |
 
 <!-- i18n:end -->
 
@@ -239,7 +235,6 @@ Discord is the primary one, but we do have a Matrix bridge.
 Sonora is built with the help of some incredible open-source projects, including:
 
 - [Zed](https://github.com/zed-industries/zed) — a wonderful editor (~~ab~~)used by all core team members. Conveniently provides `gpui` — their native Rust rendering stack.
-- [librespot](https://github.com/librespot-org/librespot) — Spotify playback and library integration.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) — certain YouTube ideas implemented in [ytmusic-rs](https://github.com/sonorahq/ytmusic-rs) :)
 
 ## Code signing policy
@@ -254,6 +249,9 @@ Developer ID certificate and notarized by Apple.
 - Reviewers: members of sonorahq
 - Approvers: [@nolight132](https://github.com/nolight132)
 
+What Sonora sends over the network, and to whom, is described in the
+[privacy policy](docs/PRIVACY.md).
+
 ## License
 
 Copyright (C) 2026 Sonora Contributors.
@@ -261,8 +259,7 @@ Copyright (C) 2026 Sonora Contributors.
 Sonora is free software, released under the [GNU General Public License version
 3 or later](COPYING).
 
-Sonora is an unofficial client and is not affiliated with, endorsed by, or
-sponsored by Spotify AB.
+Sonora is an unofficial client.
 
 The binary also embeds the [Inter](https://github.com/rsms/inter) typeface (SIL
 Open Font License 1.1) and four interchangeable icon sets:

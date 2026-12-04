@@ -2,12 +2,11 @@
 //! SCREAMING_SNAKE and the public REST api in snake_case, and neither is a stable contract,
 //! so every read goes through tolerant helpers rather than derived structs.
 
-use std::collections::HashMap;
 use std::time::Duration;
 
 use music::{
     AccountChoice, Album, ArtistRef, Genre, GenreItem, GenreSection, Playlist, ReleaseType,
-    SavedArtist, Track, UserProfile, calendar, escape,
+    SavedArtist, Track, TrackId, UserProfile, calendar, escape,
 };
 use serde_json::Value;
 
@@ -213,14 +212,17 @@ pub fn truthy(value: &Value, keys: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
-/// A track's full title. The gateway names a track without its version and hands the version
-/// over in a field of its own, so the two are joined here and a track keeps one name whichever
-/// api listed it.
-fn versioned(title: &str, version: Option<&str>) -> String {
+/// A track's full title and its version. The gateway names a track without its version and
+/// hands the version over in a field of its own, so the two are joined here and a track keeps
+/// one name whichever api listed it. The public api's title already ends with its version.
+fn versioned(title: &str, version: Option<&str>) -> (String, String) {
     let version = version.map(str::trim).filter(|version| !version.is_empty());
     match version {
-        Some(version) if !title.contains(version) => format!("{title} {version}"),
-        _ => title.to_owned(),
+        Some(version) if !title.contains(version) => {
+            (format!("{title} {version}"), version.to_owned())
+        }
+        Some(version) => (title.to_owned(), version.to_owned()),
+        None => (title.to_owned(), String::new()),
     }
 }
 
@@ -231,14 +233,14 @@ pub fn track(value: &Value) -> Option<Track> {
         .get("SNG_ID")
         .or_else(|| value.get("id"))
         .and_then(id)?;
-    let name = versioned(
+    let (name, subtitle) = versioned(
         &plain(value, &["SNG_TITLE", "title", "TITLE"]).unwrap_or_default(),
-        plain(value, &["VERSION"]).as_deref(),
+        plain(value, &["VERSION", "title_version"]).as_deref(),
     );
     let (artists, artist_refs) = artists_of(value);
     let album = value.get("album").cloned().unwrap_or(Value::Null);
-    Some(Track {
-        id: Some(track_id),
+    let mut track = Track {
+        id: Some(TrackId::Provider(track_id)),
         name,
         playable: truthy(value, &["readable"])
             || !value
@@ -274,13 +276,15 @@ pub fn track(value: &Value) -> Option<Track> {
             .unwrap_or(0),
         explicit: truthy(value, &["explicit_lyrics", "EXPLICIT_LYRICS"]),
         track_number: number(value, &["TRACK_NUMBER", "track_position"]).unwrap_or(0) as u32,
-        disc_number: number(value, &["DISK_NUMBER"]).unwrap_or(1) as u32,
+        disc_number: number(value, &["DISK_NUMBER", "disk_number"]).unwrap_or(1) as u32,
         isrc: None,
         tags: Vec::new(),
         languages: Vec::new(),
         credits: Vec::new(),
         ..Track::default()
-    })
+    };
+    track.mark_subtitle(&subtitle);
+    Some(track)
 }
 
 pub fn track_list(value: &Value) -> Vec<Track> {
@@ -291,20 +295,17 @@ pub fn track_list(value: &Value) -> Vec<Track> {
         .unwrap_or_default()
 }
 
-/// Copies the disc and track numbers of a gateway album listing onto the same tracks by id.
-/// The public album answer leaves both out, so a multi-disc album would otherwise count
-/// straight through. A track the listing does not name keeps what it had.
-pub fn number_tracks(tracks: &mut [Track], listing: &Value) {
-    let positions: HashMap<String, (u32, u32)> = track_list(listing)
-        .into_iter()
-        .filter_map(|listed| Some((listed.id?, (listed.disc_number, listed.track_number))))
-        .collect();
-    for track in tracks {
-        let Some(&(disc, number)) = track.id.as_ref().and_then(|id| positions.get(id)) else {
-            continue;
-        };
-        track.disc_number = disc;
-        track.track_number = number;
+/// Files a track listed on its album's own tracklist under that album. Such a listing leaves
+/// out the album each track belongs to, so its title, id and cover come from the album.
+pub fn shelve(track: &mut Track, album: &Album) {
+    if track.album.is_empty() {
+        track.album.clone_from(&album.name);
+    }
+    if track.album_id.is_none() {
+        track.album_id = Some(album.id.clone());
+    }
+    if track.cover.is_none() {
+        track.cover.clone_from(&album.cover);
     }
 }
 
@@ -440,7 +441,7 @@ fn card(item: &Value, user_id: &str) -> Option<GenreItem> {
         "album" => album(data).map(GenreItem::Album),
         "playlist" => playlist(data, user_id).map(GenreItem::Playlist),
         "artist" => saved_artist(data).map(GenreItem::Artist),
-        "track" => track(data).map(GenreItem::Track),
+        "track" => track(data).map(GenreItem::track),
         "smarttracklist" => smart_tracklist(data).map(GenreItem::Playlist),
         "flow" => flow(item).map(GenreItem::Playlist),
         "channel" => channel(item).map(GenreItem::Genre),
