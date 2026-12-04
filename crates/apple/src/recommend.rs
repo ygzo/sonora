@@ -43,21 +43,30 @@ pub(crate) async fn artist_catalogue(
         false => client.catalog_artist(artist_id).await?,
     };
     let path = client.catalog(&format!("/artists/{}", escape::component(&catalog_id)));
-    let (answered, albums) = tokio::join!(
-        client.get(&path, &[("views", "appears-on-albums"), ALBUM_ARTISTS]),
-        every_album(client, &catalog_id),
-    );
-    let body = answered?;
-    let answered: wire::Answer = wire::answer(&body);
-    let found = answered
-        .data
-        .first()
-        .context("apple music has no such artist")?;
-    let artist_name = found
-        .attributes
-        .as_ref()
-        .and_then(|attributes| attributes.name.as_str())
-        .unwrap_or_default();
+    let extras = async {
+        let body = client
+            .get(&path, &[("views", "appears-on-albums"), ALBUM_ARTISTS])
+            .await?;
+        let answered: wire::Answer = wire::answer(&body);
+        let found = answered
+            .data
+            .first()
+            .context("apple music has no such artist")?;
+        let artist_name = found
+            .attributes
+            .as_ref()
+            .and_then(|attributes| attributes.name.as_str())
+            .unwrap_or_default();
+        let appears_on = wire::view(found, "appears-on-albums")
+            .iter()
+            .filter_map(wire::album)
+            .take(SUGGESTIONS)
+            .collect();
+        let library_albums = client.artist_library_albums(&catalog_id, artist_name).await;
+        Ok::<_, anyhow::Error>((appears_on, library_albums))
+    };
+    let (extras, albums) = tokio::join!(extras, every_album(client, &catalog_id));
+    let (appears_on, library_albums) = extras?;
     let albums = match albums {
         Ok(albums) => albums,
         Err(error) => {
@@ -65,17 +74,27 @@ pub(crate) async fn artist_catalogue(
             Vec::new()
         }
     };
-    let library_albums = client.artist_library_albums(&catalog_id, artist_name).await;
-    let albums = wire::merge_albums(albums, library_albums);
+    let albums = match albums.is_empty() && !library_albums.is_empty() {
+        true => albums_with_uploads(client, &catalog_id, library_albums).await,
+        false => wire::merge_albums(albums, library_albums),
+    };
     Ok(ArtistCatalogue {
         albums,
-        appears_on: wire::view(found, "appears-on-albums")
-            .iter()
-            .filter_map(wire::album)
-            .take(SUGGESTIONS)
-            .collect(),
+        appears_on,
         ..Default::default()
     })
+}
+
+/// Keeps overview releases alongside uploads when the complete discography is unavailable.
+async fn albums_with_uploads(
+    client: &AppleClient,
+    artist_id: &str,
+    uploads: Vec<Album>,
+) -> Vec<Album> {
+    match client.catalog_artist_page(artist_id).await {
+        Ok(artist) => wire::merge_albums(artist.albums, uploads),
+        Err(_) => Vec::new(),
+    }
 }
 
 /// Reads Apple's ranked songs beyond the artist overview, resolving library artist ids first.

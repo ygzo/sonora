@@ -418,7 +418,14 @@ struct Preload {
     id: String,
     request: u64,
     segue: bool,
-    _task: AbortOnDrop,
+    task: AbortOnDrop,
+}
+
+/// The original completion tags of the active fetch, including when it began as a preload.
+struct Inflight {
+    epoch: u64,
+    preload: Option<u64>,
+    task: AbortOnDrop,
 }
 
 impl Preload {
@@ -441,7 +448,7 @@ impl Preload {
             id,
             request: *sequence,
             segue,
-            _task: abort_on_drop(start(*sequence)),
+            task: abort_on_drop(start(*sequence)),
         });
     }
 
@@ -554,7 +561,7 @@ async fn engine_loop<F: Fetch>(
     // what the next admitted write means, held until the audio actually reaches the output
     let mut announcing: Option<PlaybackEvent> = None;
     let mut epoch = 0u64;
-    let mut inflight: Option<AbortOnDrop> = None;
+    let mut inflight: Option<Inflight> = None;
     let mut ahead: Option<(String, F::Loaded)> = None;
     let mut preloading: Option<Preload> = None;
     let mut preload_sequence = 0u64;
@@ -606,8 +613,9 @@ async fn engine_loop<F: Fetch>(
                         }
                         segued = None;
                         waiting = None;
+                        let preload_epoch = epoch;
                         epoch += 1;
-                        preloading = None;
+                        let promoted = preloading.take().filter(|pending| pending.id == id);
                         inflight = None;
                         cue.clear();
                         // The audio thread is still decoding the track this replaces. Clearing
@@ -648,7 +656,18 @@ async fn engine_loop<F: Fetch>(
                             }
                             None => {
                                 ahead = None;
-                                inflight = Some(abort_on_drop(spawn(&fetch, id, epoch, None, &fetched)));
+                                inflight = Some(match promoted {
+                                    Some(pending) => Inflight {
+                                        epoch: preload_epoch,
+                                        preload: Some(pending.request),
+                                        task: pending.task,
+                                    },
+                                    None => Inflight {
+                                        epoch,
+                                        preload: None,
+                                        task: abort_on_drop(spawn(&fetch, id, epoch, None, &fetched)),
+                                    },
+                                });
                             }
                         }
                     }
@@ -739,12 +758,15 @@ async fn engine_loop<F: Fetch>(
             }
             arrival = arrivals.recv() => {
                 let Some(Fetched { epoch: at, id, preload, result }) = arrival else { break };
-                if at != epoch {
+                let active = inflight.as_ref().is_some_and(|load| {
+                    load.epoch == at && load.preload == preload
+                });
+                let current_load = active && current.as_deref() == Some(id.as_str());
+                if !current_load && at != epoch {
                     continue;
                 }
-                let current_load = preload.is_none() && inflight.is_some() && current.as_deref() == Some(id.as_str());
                 if current_load {
-                    drop(inflight.take().map(DropGuard::dismiss));
+                    drop(inflight.take().map(|load| DropGuard::dismiss(load.task)));
                 }
                 let segue = match current_load {
                     true => false,
@@ -757,6 +779,16 @@ async fn engine_loop<F: Fetch>(
                 };
                 let loaded = match result {
                     Ok(loaded) => loaded,
+                    Err(_) if current_load && preload.is_some() => {
+                        // An explicit play still gets its own attempt if the speculative
+                        // fetch it picked up failed.
+                        inflight = Some(Inflight {
+                            epoch,
+                            preload: None,
+                            task: abort_on_drop(spawn(&fetch, id, epoch, None, &fetched)),
+                        });
+                        continue;
+                    }
                     Err(error) => {
                         log::warn!("playback: cannot load {id}: {error:#}");
                         if current_load {

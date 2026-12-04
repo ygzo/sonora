@@ -42,6 +42,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Get Apple Music lyrics directly from Apple when available, with word timing.
+- Apple Music opens Home, artist and album pages sooner and starts tracks faster after repeated skips.
 
 - Song lists follow the text size, rows and covers both, so a smaller text fits more songs on screen and a larger one gives them room.
 - Downloaded playlists stay in step with the service. Songs added to one, here or anywhere else, download in the background when Sonora starts, right after you add or like them in Sonora, and every hour, and songs taken out of it lose their download.

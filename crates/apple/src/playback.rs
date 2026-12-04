@@ -16,6 +16,9 @@ use crate::client::AppleClient;
 use crate::native;
 use crate::upload;
 
+/// Extra time to wait for optional loudness metadata once the audio is ready.
+const LOUDNESS_GRACE: Duration = Duration::from_millis(150);
+
 /// A resolved, progressively arriving Apple Music track.
 #[derive(Clone)]
 pub struct Loaded {
@@ -85,13 +88,23 @@ impl Fetch for Apple {
                 loudness: None,
             });
         }
-        let (prepared, details) = tokio::join!(
-            native::prepare_stream(self.client.http(), id, self.quality, self.shelf.as_ref()),
-            self.client.playback_details(id),
-        );
+        let prepared =
+            native::prepare_stream(self.client.http(), id, self.quality, self.shelf.as_ref());
+        let details = self.client.playback_details(id);
+        tokio::pin!(prepared, details);
+        let (media, loudness) = tokio::select! {
+            details = &mut details => (prepared.await?, details.loudness),
+            prepared = &mut prepared => (
+                prepared?,
+                tokio::time::timeout(LOUDNESS_GRACE, details)
+                    .await
+                    .ok()
+                    .and_then(|details| details.loudness),
+            ),
+        };
         Ok(Loaded {
-            media: Media::Catalog(prepared?),
-            loudness: details.loudness,
+            media: Media::Catalog(media),
+            loudness,
         })
     }
 

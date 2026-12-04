@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::native_stream::{CEILING as MEDIA_LIMIT, Clear, ClearSource, Fairplay};
@@ -14,6 +14,7 @@ use fairplay::client::{
 use fairplay::{audio, license};
 use music::{Encoding, Offer, Quality, credentials, vault::Shelf};
 use ring::rand::{SecureRandom as _, SystemRandom};
+use tokio::sync::Semaphore;
 
 /// Playlist responses should be small even for a long track.
 const PLAYLIST_LIMIT: usize = 4 * 1024 * 1024;
@@ -35,8 +36,11 @@ pub const QUALITIES: &[Offer] = &[
         up_to: true,
     },
 ];
-/// Native sessions are mutated by discovery and must be saved in order.
-static ACCOUNT_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+/// Serializes native account requests. Waiting asynchronously lets a skipped track drop
+/// its request before the blocking work starts.
+static ACCOUNT_REQUESTS: Semaphore = Semaphore::const_new(1);
+/// Reuses native HTTPS connections across account refresh, discovery and licensing.
+static ACCOUNT_HTTPS: LazyLock<NativeHttps> = LazyLock::new(NativeHttps::default);
 /// Serializes short account-file writes with sign-out.
 static ACCOUNT_FILE_LOCK: Mutex<()> = Mutex::new(());
 /// Invalidates in-flight operations when the native account is replaced.
@@ -288,35 +292,39 @@ fn save_current(account: &NativeAccountClient, generation: u64) -> Result<()> {
 
 /// Renews the catalog token and persists any updated account cookies.
 pub async fn refresh() -> Result<String> {
-    let generation = ACCOUNT_GENERATION.load(Ordering::Acquire);
-    tokio::task::spawn_blocking(move || {
-        let _guard = ACCOUNT_LOCK
-            .get_or_init(Default::default)
-            .lock()
-            .map_err(|_| anyhow::anyhow!("native apple account is unavailable"))?;
-        let mut account = load_account()?;
-        let mut transport = NativeHttps::default();
+    account_request(|mut account, transport, generation| {
         let mut nonce = [0; 16];
         entropy(&mut nonce)?;
-        let result = account.refresh_tokens(&mut transport, &nonce, now()?);
+        let result = account.refresh_tokens(transport, &nonce, now()?);
         save_current(&account, generation)?;
         Ok(result?.music_token)
     })
     .await
-    .context("native apple token refresh task failed")?
+}
+
+/// Waits for the account before occupying a blocking thread and holds the slot until the
+/// synchronous request finishes, even if its caller is cancelled.
+async fn account_request<T: Send + 'static>(
+    run: impl FnOnce(NativeAccountClient, &mut NativeHttps, u64) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    let generation = ACCOUNT_GENERATION.load(Ordering::Acquire);
+    let request = ACCOUNT_REQUESTS.acquire().await?;
+    tokio::task::spawn_blocking(move || {
+        let _request = request;
+        let account = load_account()?;
+        if ACCOUNT_GENERATION.load(Ordering::Acquire) != generation {
+            bail!("native apple account changed before the request");
+        }
+        run(account, &mut ACCOUNT_HTTPS.clone(), generation)
+    })
+    .await
+    .context("native apple account task failed")?
 }
 
 /// Discovers the manifests for a track, keeping any account updates Apple returned.
 async fn discover(song: String) -> Result<Vec<String>> {
-    let generation = ACCOUNT_GENERATION.load(Ordering::Acquire);
-    tokio::task::spawn_blocking(move || {
-        let _guard = ACCOUNT_LOCK
-            .get_or_init(Default::default)
-            .lock()
-            .map_err(|_| anyhow::anyhow!("native apple account is unavailable"))?;
-        let mut account = load_account()?;
-        let mut transport = NativeHttps::default();
-        let response = account.discover_native_audio_assets(&mut transport, &song, now()?, entropy);
+    account_request(move |mut account, transport, generation| {
+        let response = account.discover_native_audio_assets(transport, &song, now()?, entropy);
         save_current(&account, generation)?;
         match response? {
             NativeAudioAssets::Enhanced(response) => Ok(response.manifests().urls().to_vec()),
@@ -326,7 +334,6 @@ async fn discover(song: String) -> Result<Vec<String>> {
         }
     })
     .await
-    .context("native apple discovery task failed")?
 }
 
 /// Acquires the contexts that open the playlist's sample keys.
@@ -334,33 +341,19 @@ async fn licenses(
     song: String,
     keys: Vec<String>,
 ) -> Result<Vec<fairplay::protocol::ckc::Cbc2ContextCandidate>> {
-    tokio::task::spawn_blocking(move || {
-        let _guard = ACCOUNT_LOCK
-            .get_or_init(Default::default)
-            .lock()
-            .map_err(|_| anyhow::anyhow!("native apple account is unavailable"))?;
-        let account = load_account()?;
-        let mut transport = NativeHttps::default();
+    account_request(move |account, transport, _| {
         let mut contexts = Vec::with_capacity(keys.len());
         for key in keys {
             let mut random = [0u8; 44];
             entropy(&mut random)?;
             contexts.push(
-                license::acquire(
-                    &mut transport,
-                    &account,
-                    &song,
-                    &key,
-                    &random,
-                    now()? / 1000,
-                )
-                .map_err(|error| anyhow::anyhow!("cannot license apple audio: {error}"))?,
+                license::acquire(transport, &account, &song, &key, &random, now()? / 1000)
+                    .map_err(|error| anyhow::anyhow!("cannot license apple audio: {error}"))?,
             );
         }
         Ok(contexts)
     })
     .await
-    .context("native apple license task failed")?
 }
 
 async fn playlist(http: &reqwest::Client, url: &str) -> Result<String> {
@@ -460,14 +453,13 @@ pub async fn prepare_stream(
     if manifests.len() > 16 {
         bail!("apple returned too many playlists");
     }
+    let reads = manifests.into_iter().map(|manifest| async move {
+        let text = playlist(http, &manifest).await?;
+        audio::qualities(&text, &manifest)
+            .map_err(|error| anyhow::anyhow!("cannot read apple qualities: {error}"))
+    });
     let mut choices = Vec::new();
-    for manifest in manifests {
-        let result = async {
-            let text = playlist(http, &manifest).await?;
-            audio::qualities(&text, &manifest)
-                .map_err(|error| anyhow::anyhow!("cannot read apple qualities: {error}"))
-        }
-        .await;
+    for result in futures::future::join_all(reads).await {
         match result {
             Ok(found) => choices.extend(found),
             Err(error) => log::warn!("apple: cannot read an audio playlist: {error:#}"),

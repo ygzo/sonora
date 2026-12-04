@@ -311,17 +311,15 @@ impl AppleClient {
             .and_then(|row| row.id.as_str())
             .context("apple named no storefront for this account")?;
         log::info!("apple: signed in, storefront {storefront}");
-        let mut client = Self {
+        Ok(Self {
             storefront: storefront.into(),
             ..client
-        };
-        client.root_genre = client.read_root_genre().await;
-        Ok(client)
+        })
     }
 
     /// Asks the storefront for the name of its root genre. A failure is logged and leaves the
     /// name empty, so songs keep the root among their genres rather than the sign-in failing.
-    async fn read_root_genre(&self) -> Arc<str> {
+    pub(crate) async fn read_root_genre(&self) -> Arc<str> {
         let named = self
             .walk(&self.catalog("/genres"), PAGE, &[], |row| {
                 let attributes = row.attributes.as_ref()?;
@@ -338,6 +336,11 @@ impl AppleClient {
                 Arc::default()
             }
         }
+    }
+
+    /// Sets the localized genre to omit when reading tracks from this storefront.
+    pub(crate) fn set_root_genre(&mut self, name: Arc<str>) {
+        self.root_genre = name;
     }
 
     /// The client the playback path fetches with, so it shares this one's connections.
@@ -1258,7 +1261,7 @@ impl AppleClient {
     }
 
     /// Fetches an artist page from the catalog.
-    async fn catalog_artist_page(&self, id: &str) -> Result<Artist> {
+    pub(crate) async fn catalog_artist_page(&self, id: &str) -> Result<Artist> {
         let body = self
             .get(
                 &self.catalog(&format!("/artists/{}", escape::component(id))),
@@ -1353,6 +1356,104 @@ impl AppleClient {
                         || album.artists.eq_ignore_ascii_case(artist_name))
             })
             .collect()
+    }
+
+    /// Reads recommendation shelves, falling back to the storefront charts when empty.
+    async fn home_shelves(&self) -> Result<(Vec<GenreSection>, Vec<GenreItem>)> {
+        let body = self
+            .get("/me/recommendations", &[("limit", "12"), ALBUM_ARTISTS])
+            .await?;
+        let answered: wire::Answer = wire::answer(&body);
+        let mut sections = Vec::new();
+        let mut recents = Vec::new();
+        for group in &answered.data {
+            let title = group
+                .attributes
+                .as_ref()
+                .and_then(|attributes| attributes.title.string_for_display.as_str())
+                .unwrap_or("For you")
+                .to_owned();
+            let items: Vec<GenreItem> = group
+                .relationships
+                .contents
+                .rows()
+                .iter()
+                .filter_map(|row| match row.kind.as_str() {
+                    Some("playlists") => wire::playlist(row).map(GenreItem::Playlist),
+                    Some("albums") => wire::album(row).map(GenreItem::Album),
+                    _ => None,
+                })
+                .collect();
+            match is_recents(group) {
+                true => recents = items,
+                false if !items.is_empty() => sections.push(GenreSection { title, items }),
+                false => {}
+            }
+        }
+        if sections.is_empty() {
+            sections = self.charts(None).await.unwrap_or_default();
+        }
+        Ok((sections, recents))
+    }
+
+    /// Sends the main shelves once ready while recent plays and additions load in parallel.
+    async fn read_home(&self, preview: impl FnOnce(HomeFeed)) -> Result<HomeFeed> {
+        let shelves = async {
+            let (sections, recents) = self.home_shelves().await?;
+            if !sections.is_empty() {
+                preview(HomeFeed {
+                    sections: sections.clone(),
+                    ..HomeFeed::default()
+                });
+            }
+            Ok::<_, anyhow::Error>((sections, recents))
+        };
+        // The live recents lead Quick picks. The recommendation group is a fallback.
+        let (shelves, containers, songs, added) = tokio::join!(
+            shelves,
+            self.recent_items(),
+            self.recently_played(),
+            self.recently_added(),
+        );
+        let (mut sections, recents) = shelves?;
+        match added {
+            Ok(items) if !items.is_empty() => sections.insert(
+                past_mixes(&sections),
+                GenreSection {
+                    title: "home-recently-added".to_owned(),
+                    items,
+                },
+            ),
+            Ok(_) => {}
+            Err(error) => log::warn!("apple: cannot load recently added: {error:#}"),
+        }
+        let containers = match containers {
+            Ok(live) if !live.is_empty() => live,
+            Ok(_) => recents,
+            Err(error) => {
+                log::warn!("apple: cannot load recently played: {error:#}");
+                recents
+            }
+        };
+        if !containers.is_empty() {
+            sections.insert(
+                0,
+                GenreSection {
+                    title: "home-recently-played".to_owned(),
+                    items: containers.clone(),
+                },
+            );
+        }
+        let songs = songs.unwrap_or_else(|error| {
+            log::warn!("apple: cannot load recently played songs: {error:#}");
+            Vec::new()
+        });
+        let listen_again = recent_mix(containers, songs);
+        Ok(HomeFeed {
+            listen_again,
+            sections,
+            ..HomeFeed::default()
+        })
     }
 }
 
@@ -1883,10 +1984,7 @@ impl MusicApi for AppleClient {
             ),
             false => (
                 self.catalog(&format!("/albums/{}", escape::component(album_id))),
-                vec![
-                    ("include", "tracks,artists"),
-                    ("include[songs]", "artists,albums"),
-                ],
+                vec![("include", "tracks,artists"), ("include[songs]", "artists")],
             ),
         };
         let body = self.get(&path, &query).await?;
@@ -1911,6 +2009,12 @@ impl MusicApi for AppleClient {
             false => wire::album(found),
         };
         let album = album.context("cannot read the apple album")?;
+        if !Self::is_mine(album_id) {
+            // The enclosing album already identifies each track's release.
+            for track in &mut tracks {
+                track.album_id.get_or_insert_with(|| album.id.clone());
+            }
+        }
         album.date_tracks(&mut tracks);
         Ok(AlbumDetail { album, tracks })
     }
@@ -1930,12 +2034,7 @@ impl MusicApi for AppleClient {
     async fn artist(&self, artist_id: &str) -> Result<Artist> {
         match Self::is_mine(artist_id) {
             true => self.library_artist_page(artist_id).await,
-            false => {
-                let mut artist = self.catalog_artist_page(artist_id).await?;
-                let library_albums = self.artist_library_albums(artist_id, &artist.name).await;
-                artist.albums = wire::merge_albums(artist.albums, library_albums);
-                Ok(artist)
-            }
+            false => self.catalog_artist_page(artist_id).await,
         }
     }
 
@@ -2245,91 +2344,24 @@ impl MusicApi for AppleClient {
         .await
     }
 
-    /// What Apple made for this listener: their recommendation groups, and the storefront
-    /// charts underneath so the page is never empty.
+    /// Reads the finished feed for callers that do not consume previews.
     async fn home(&self) -> Result<HomeFeed> {
-        let (mut sections, recents) = {
-            let body = self
-                .get("/me/recommendations", &[("limit", "12"), ALBUM_ARTISTS])
-                .await?;
-            let answered: wire::Answer = wire::answer(&body);
-            let mut sections = Vec::new();
-            let mut recents = Vec::new();
-            for group in &answered.data {
-                let title = group
-                    .attributes
-                    .as_ref()
-                    .and_then(|attributes| attributes.title.string_for_display.as_str())
-                    .unwrap_or("For you")
-                    .to_owned();
-                let items: Vec<GenreItem> = group
-                    .relationships
-                    .contents
-                    .rows()
-                    .iter()
-                    .filter_map(|row| match row.kind.as_str() {
-                        Some("playlists") => wire::playlist(row).map(GenreItem::Playlist),
-                        Some("albums") => wire::album(row).map(GenreItem::Album),
-                        _ => None,
-                    })
-                    .collect();
-                match is_recents(group) {
-                    true => recents = items,
-                    false if !items.is_empty() => sections.push(GenreSection { title, items }),
-                    false => {}
-                }
-            }
-            (sections, recents)
-        };
-        if sections.is_empty() {
-            sections = self.charts(None).await.unwrap_or_default();
-        }
-        // Apple's own recently played group is a cached ranking that lags real plays, so the live
-        // list fills the Recently played shelf and leads Quick picks, and the group only stands
-        // in when that list cannot be read.
-        let (containers, songs, added) = futures::join!(
-            self.recent_items(),
-            <Self as MusicApi>::recently_played(self),
-            self.recently_added()
-        );
-        match added {
-            Ok(items) if !items.is_empty() => sections.insert(
-                past_mixes(&sections),
-                GenreSection {
-                    title: "home-recently-added".to_owned(),
-                    items,
-                },
-            ),
-            Ok(_) => {}
-            Err(error) => log::warn!("apple: cannot load recently added: {error:#}"),
-        }
-        let containers = match containers {
-            Ok(live) if !live.is_empty() => live,
-            Ok(_) => recents,
-            Err(error) => {
-                log::warn!("apple: cannot load recently played: {error:#}");
-                recents
-            }
-        };
-        if !containers.is_empty() {
-            sections.insert(
-                0,
-                GenreSection {
-                    title: "home-recently-played".to_owned(),
-                    items: containers.clone(),
-                },
-            );
-        }
-        let songs = songs.unwrap_or_else(|error| {
-            log::warn!("apple: cannot load recently played songs: {error:#}");
-            Vec::new()
+        self.read_home(|_| {}).await
+    }
+
+    async fn home_paged(&self) -> Result<music::Feed> {
+        let (send, feed) = tokio::sync::mpsc::channel(2);
+        let client = self.clone();
+        tokio::spawn(async move {
+            let whole = tokio::select! {
+                () = send.closed() => return,
+                whole = client.read_home(|preview| {
+                    let _ = send.try_send(Ok(preview));
+                }) => whole,
+            };
+            let _ = send.send(whole).await;
         });
-        let listen_again = recent_mix(containers, songs);
-        Ok(HomeFeed {
-            listen_again,
-            sections,
-            ..HomeFeed::default()
-        })
+        Ok(feed)
     }
 
     /// The genres of the storefront, without the root that parents them all.

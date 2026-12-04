@@ -48,9 +48,7 @@ impl AppleProvider {
         let client = AppleClient::connect(&token)
             .await
             .context("cannot reach apple music with that account")?;
-        entitled(&client).await?;
-        let profile = client.profile().await?;
-        Ok(session(client, profile))
+        session(client).await
     }
 
     async fn restore_stored() -> Result<Option<ProviderSession>> {
@@ -68,10 +66,9 @@ impl AppleProvider {
         };
         match AppleClient::connect(&token).await {
             Ok(client) => {
-                entitled(&client).await?;
-                let profile = client.profile().await?;
+                let session = session(client).await?;
                 auth::store(&token)?;
-                Ok(Some(session(client, profile)))
+                Ok(Some(session))
             }
             Err(error) if music::trouble::offline(&format!("{error:#}")) => Err(error),
             Err(error) => {
@@ -104,8 +101,13 @@ async fn entitled(client: &AppleClient) -> Result<()> {
     }
 }
 
-fn session(client: AppleClient, profile: music::UserProfile) -> ProviderSession {
-    ProviderSession {
+/// Loads the account's independent setup data together once the storefront is known.
+async fn session(mut client: AppleClient) -> Result<ProviderSession> {
+    let (_, profile, root_genre) = tokio::try_join!(entitled(&client), client.profile(), async {
+        Ok(client.read_root_genre().await)
+    })?;
+    client.set_root_genre(root_genre);
+    Ok(ProviderSession {
         profile,
         api: Arc::new(client.clone()),
         playback: Arc::new(Factory::new(client)),
@@ -133,7 +135,7 @@ fn session(client: AppleClient, profile: music::UserProfile) -> ProviderSession 
             playlist_arrival: Some(Arrival::OldestFirst),
             ..Capabilities::NONE
         },
-    }
+    })
 }
 
 impl Default for AppleProvider {

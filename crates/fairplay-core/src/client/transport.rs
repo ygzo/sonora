@@ -4,6 +4,8 @@ use std::time::Duration;
 
 /// Blocking native HTTPS with certificate verification, no redirects, a
 /// 15-second timeout and an 8-MiB response cap. No Android/QEMU dependency.
+/// Clones share the underlying connection pool.
+#[derive(Clone)]
 pub struct NativeHttps {
     agent: ureq::Agent,
 }
